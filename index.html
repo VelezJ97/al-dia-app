@@ -300,6 +300,7 @@ function esFecha(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test
 function ymDe(s) { return s.slice(0, 7); }
 function esMes(s) { return typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(s); }
 function sumarMes(ym, n) { const p = ym.split("-").map(Number); const d = new Date(p[0], p[1] - 1 + n, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+function difMeses(a, b) { const p = a.split("-").map(Number), q = b.split("-").map(Number); return (q[0] - p[0]) * 12 + (q[1] - p[1]); } // de «a» a «b», AAAA-MM
 function fechaCorta(s) { const d = fechaDe(s); return DSEM[d.getDay()] + " " + d.getDate() + " " + MESES[d.getMonth()].slice(0, 3); }
 function nombreMes(ym) { const p = ym.split("-").map(Number); return cap(MESES[p[1] - 1]) + " " + p[0]; }
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -366,7 +367,7 @@ function sanear(d) {
     fids.add(f.id);
     fijos.push({ id: f.id, nombre: f.nombre.trim() || "Sin nombre", monto: f.monto, diaPago: entero(f.diaPago) && f.diaPago >= 1 && f.diaPago <= 31 ? f.diaPago : null, cuenta: ids.has(f.cuenta) ? f.cuenta : null, activo: f.activo !== false, cerrados: meses(f.cerrados), orden: Number.isFinite(f.orden) ? f.orden : fijos.length, editado:Number.isFinite(f.editado) ? f.editado : 0 });
   }
-  const movs = [], mids = new Set();
+  const movs = [], mids = new Set(), claseDe = new Map(cuentas.map((c) => [c.id, c.clase]));
   for (const m of arr(d.movs)) {
     if (!m || typeof m.id !== "string" || !m.id || mids.has(m.id) || !esFecha(m.fecha) || !TIPOS_MOV.includes(m.tipo) || !entero(m.valor) || m.valor <= 0) { fuera++; continue; }
     const desde = m.desde == null ? null : m.desde, hacia = m.hacia == null ? null : m.hacia;
@@ -374,7 +375,13 @@ function sanear(d) {
       (m.tipo === "traslado" && ids.has(desde) && ids.has(hacia) && desde !== hacia) || (m.tipo === "ajuste" && ((ids.has(desde) && hacia == null) || (ids.has(hacia) && desde == null)));
     if (!ok) { fuera++; continue; }
     mids.add(m.id);
-    movs.push({ id: m.id, fecha: m.fecha, tipo: m.tipo, valor: m.valor, desde, hacia, cat: typeof m.cat === "string" && m.cat ? m.cat : null, fijo: typeof m.fijo === "string" && fids.has(m.fijo) ? m.fijo : null, nota: typeof m.nota === "string" ? m.nota : "", origen: typeof m.origen === "string" ? m.origen : null, creado: Number.isFinite(m.creado) ? m.creado : 0, editado: Number.isFinite(m.editado) ? m.editado : 0, borrado: !!m.borrado });
+    const fijoM = typeof m.fijo === "string" && fids.has(m.fijo) ? m.fijo : null;
+    const mov = { id: m.id, fecha: m.fecha, tipo: m.tipo, valor: m.valor, desde, hacia, cat: typeof m.cat === "string" && m.cat ? m.cat : null, fijo: fijoM, nota: typeof m.nota === "string" ? m.nota : "", origen: typeof m.origen === "string" ? m.origen : null, creado: Number.isFinite(m.creado) ? m.creado : 0, editado: Number.isFinite(m.editado) ? m.editado : 0, borrado: !!m.borrado };
+    // «periodo» (HAL-016) solo existe en un pago que es de otro mes: sin él, la firma de los demás no cambia y no se
+    // vuelven a subir todos al actualizar la app
+    const per = periodoValido(m.periodo, m.fecha, (m.tipo === "gasto" && !!fijoM) || (m.tipo === "traslado" && claseDe.get(hacia) === "debo"));
+    if (per) mov.periodo = per;
+    movs.push(mov);
   }
   const cats = { gasto: listaCats(d.cats && d.cats.gasto, CATS_BASE.gasto), ingreso: listaCats(d.cats && d.cats.ingreso, CATS_BASE.ingreso), editado: d.cats && Number.isFinite(d.cats.editado) ? d.cats.editado : 0 };
   for (const m of movs) { const l = m.tipo === "gasto" ? cats.gasto : m.tipo === "ingreso" ? cats.ingreso : null; if (l && m.cat && !l.includes(m.cat)) l.push(m.cat); }
@@ -492,14 +499,38 @@ function deudaInfo(id) {
   r.avance = r.prestado > 0 ? Math.min(1, r.abonado / r.prestado) : r.pendiente === 0 ? 1 : 0;
   return r;
 }
+// El mes que paga un pago (HAL-016, 2026-12-02). El pago de un gasto fijo o el abono a una deuda pueden ser de otro mes que
+// el de su fecha: el arriendo de diciembre pagado el 30 nov. Entonces llevan «periodo», que va de 2 meses antes a 2
+// meses después; sin él, el pago es del mes de su fecha. Solo Pagos del mes lo usa. «Tu mes» sigue por la fecha, que es
+// cuando salió la plata (decidido con el cliente).
+function mesDePago(m) { return m.periodo || ymDe(m.fecha); }
+function periodoValido(p, fecha, aplica) { return aplica && esMes(p) && esFecha(fecha) && p !== ymDe(fecha) && Math.abs(difMeses(ymDe(fecha), p)) <= 2 ? p : null; }
+// ¿Este registro (el formulario F) es un pago que dice de qué mes es? El de un gasto fijo, o un abono a una deuda.
+function conPeriodo(F) { return (F.modo === "gasto" && F.cat === CAT_FIJOS && !!F.fijo) || (F.modo === "traslado" && !!cuenta(F.hacia) && cuenta(F.hacia).clase === "debo"); }
+// El mes que viene marcado al registrar a mano: el de la fecha si falta por pagar; si ya está pagado, el siguiente si
+// falta; si no, el de la fecha. No propone el mes anterior: puede haber meses viejos que nunca se pagaron, y un pago de
+// este mes caería allá. Un pago atrasado se marca a mano o sale de «Pagar» en Pagos de ese mes.
+function periodoSugerido(F) {
+  const clase = F.modo === "gasto" ? "fijo" : "deuda", id = F.modo === "gasto" ? F.fijo : F.hacia, base = ymDe(esFecha(F.fecha) ? F.fecha : hoy());
+  const falta = (ym) => obligaciones(ym).some((o) => o.clase === clase && o.id === id && o.estado !== "pagado");
+  return falta(base) ? base : falta(sumarMes(base, 1)) ? sumarMes(base, 1) : base;
+}
+// Los meses que se ofrecen: el anterior, el de la fecha y el siguiente (y el que ya traía, si es otro dentro del límite).
+function mesesPago(fecha, periodo) {
+  const base = ymDe(esFecha(fecha) ? fecha : hoy()), l = [sumarMes(base, -1), base, sumarMes(base, 1)];
+  if (periodo && esMes(periodo) && !l.includes(periodo) && Math.abs(difMeses(base, periodo)) <= 2) { l.push(periodo); l.sort(); }
+  return l;
+}
+// «Diciembre», o «Enero 2027» si el año no es el de «base».
+function etiquetaMes(ym, base) { const y = ym.slice(0, 4); return cap(MESES[Number(ym.slice(5)) - 1]) + (base && y !== base.slice(0, 4) ? " " + y : ""); }
 // Pagos de un mes: gastos fijos activos y deudas con saldo al empezar el mes (o con abonos ese mes).
-// Pagado = suma de lo ligado ese mes (gasto con ese fijo, o traslado hacia esa deuda). Nada se empareja por nombre.
-// «cerrado»: el cliente lo dio por pagado ese mes aunque pagó menos que el monto (recibos de valor variable,
-// 2026-11-19). Solo cuenta si ese mes hay algún pago: si se borra el pago, vuelve a salir.
+// Pagado = suma de lo ligado a ese mes (gasto con ese fijo, o traslado hacia esa deuda, en su mes de pago). Nada se
+// empareja por nombre. «cerrado»: el cliente lo dio por pagado ese mes aunque pagó menos que el monto (recibos de valor
+// variable, 2026-11-19). Solo cuenta si ese mes hay algún pago: si se borra el pago, vuelve a salir.
 function obligaciones(ym) {
   const h = hoy(); ym = ym || ymDe(h);
   const hym = ymDe(h), p = ym.split("-").map(Number), dim = diasDelMes(p[0], p[1]);
-  const enMes = vivos().filter((m) => ymDe(m.fecha) === ym);
+  const enMes = vivos().filter((m) => mesDePago(m) === ym);
   const venceEl = (dia) => (dia ? ym + "-" + String(Math.min(dia, dim)).padStart(2, "0") : null);
   const estado = (o) => {
     if (o.pagado > 0 && (!(o.monto > 0) || o.pagado >= o.monto || o.cerrado)) return "pagado";
@@ -567,6 +598,10 @@ function validarMov(F) {
   if (F.modo === "ingreso") { if (!F.cat) return "Elige la categoría."; if (!cuenta(F.hacia)) return "Elige a qué cuenta entró."; }
   if (F.modo === "traslado") { if (!cuenta(F.desde)) return "Elige de dónde sale."; if (!cuenta(F.hacia)) return "Elige a dónde va."; if (F.desde === F.hacia) return "La cuenta de salida y la de llegada deben ser distintas."; }
   if (F.modo === "ajuste" && !cuenta(F.desde) && !cuenta(F.hacia)) return "El ajuste no tiene cuenta.";
+  if (F.periodo != null && F.periodo !== ymDe(F.fecha)) {
+    if (!conPeriodo(F)) return "Solo el pago de un gasto fijo o el abono a una deuda dicen de qué mes son.";
+    if (!esMes(F.periodo) || Math.abs(difMeses(ymDe(F.fecha), F.periodo)) > 2) return "El mes del pago va de 2 meses antes a 2 meses después de la fecha.";
+  }
   return null;
 }
 // Crea o actualiza un movimiento con los datos del formulario. Devuelve { mov, antes } (antes = copia previa si se editó).
@@ -577,11 +612,28 @@ function aplicarMov(F) {
   else if (F.modo === "ingreso") Object.assign(datos, { cat: F.cat, hacia: F.hacia });
   else if (F.modo === "traslado") Object.assign(datos, { desde: F.desde, hacia: F.hacia });
   else Object.assign(datos, { cat: CAT_AJUSTE, desde: F.desde || null, hacia: F.hacia || null });
+  // el mes que paga (HAL-016): solo si es otro que el de la fecha; si no, la clave no existe
+  const per = F.periodo && F.periodo !== ymDe(F.fecha) && conPeriodo(F) ? F.periodo : null;
   const prev = F.id ? DB.movs.find((m) => m.id === F.id) : null;
-  if (prev) { const antes = clon(prev); Object.assign(prev, datos, { editado: t }); return { mov: prev, antes }; }
+  if (prev) { const antes = clon(prev); Object.assign(prev, datos, { editado: t }); if (per) prev.periodo = per; else delete prev.periodo; return { mov: prev, antes }; }
   const mov = { id: nid("m"), fecha: datos.fecha, tipo: datos.tipo, valor: datos.valor, desde: datos.desde, hacia: datos.hacia, cat: datos.cat, fijo: datos.fijo, nota: datos.nota, origen: null, creado: t, editado: t, borrado: false };
+  if (per) mov.periodo = per;
   DB.movs.push(mov);
   return { mov, antes: null };
+}
+// Prestar plata o recibir un préstamo en un solo paso (HAL-017, 2026-12-02): una cuenta nueva de «Me deben», o de «Debo»
+// (una persona o un crédito), cuyo monto salió de una cuenta de «Tengo» (o entró a ella). La cuenta empieza en 0 y el
+// monto va como un traslado en su fecha inicial: la cuenta de Tengo baja (o sube) y no cuenta como gasto ni como ingreso.
+// «datos»: la cuenta, con id y con el monto como saldo inicial (con su signo). Devuelve { cuenta, mov, monto } o { error }.
+function nuevaCuentaConPrestamo(datos, via) {
+  const monto = Math.abs(datos.saldoInicial), da = datos.clase === "meDeben";
+  if (!(monto > 0) || !(da || datos.clase === "debo") || !cuenta(via) || cuenta(via).clase !== "tengo" || cuenta(datos.id)) return { error: "El préstamo no tiene monto o su cuenta no es válida." };
+  const c = Object.assign(clon(datos), { saldoInicial: 0 });
+  DB.cuentas.push(c);
+  const G = { modo: "traslado", valor: monto, fecha: c.fechaInicial, desde: da ? via : c.id, hacia: da ? c.id : via, nota: (da ? "Préstamo a " : c.tipo === "credito" ? "Desembolso de " : "Préstamo de ") + c.nombre };
+  const err = validarMov(G);
+  if (err) { DB.cuentas = DB.cuentas.filter((x) => x !== c); return { error: err }; }
+  return { cuenta: c, mov: aplicarMov(G).mov, monto };
 }
 // Cuadre: compara el saldo real con el de la app y crea un ajuste a la vista por la diferencia.
 // Las deudas se cuadran con lo que el banco dice que debes (saldo pendiente, en positivo). Al Día resta cada cuota
@@ -641,7 +693,9 @@ function aperturaExcluida() {
 }
 function balanceMes(ym) {
   const clase = new Map(DB.cuentas.map((c) => [c.id, c.clase])), ap = aperturaExcluida();
-  const r = { ym, n: 0, entro: { ingresos: 0, prestamos: 0, devueltos: 0, total: 0 }, salio: { gastos: 0, fijos: 0, abonos: 0, prestaste: 0, total: 0 }, aparte: { tarjeta: 0, intereses: 0, ajustes: 0, apertura: 0 }, balance: 0 };
+  const r = { ym, n: 0, entro: { ingresos: 0, prestamos: 0, devueltos: 0, total: 0 }, salio: { gastos: 0, fijos: 0, abonos: 0, prestaste: 0, total: 0 }, aparte: { tarjeta: 0, intereses: 0, ajustes: 0, apertura: 0 }, balance: 0, adelantado: { total: 0, meses: [] }, atrasado: { total: 0, meses: [] } };
+  // pagos de este mes que son de otro (HAL-016): cuentan aquí, cuando salió la plata, y se anotan para la nota de «Salió»
+  const otroMes = (m) => { if (!m.periodo) return; const x = m.periodo > ym ? r.adelantado : r.atrasado; x.total += m.valor; if (!x.meses.includes(m.periodo)) x.meses.push(m.periodo); };
   for (const m of DB.movs) {
     if (m.borrado || ymDe(m.fecha) !== ym) continue;
     r.n++;
@@ -649,15 +703,16 @@ function balanceMes(ym) {
     if (ap.has(m.id)) { if (m.tipo === "gasto") r.aparte.apertura += v; continue; } // la deuda que ya traías, una vez
     if (m.tipo === "ingreso") { if (h === "tengo") r.entro.ingresos += v; }
     else if (m.tipo === "gasto") {
-      if (d === "tengo") { if (m.fijo || m.cat === CAT_FIJOS) r.salio.fijos += v; else r.salio.gastos += v; }
+      if (d === "tengo") { if (m.fijo || m.cat === CAT_FIJOS) { r.salio.fijos += v; otroMes(m); } else r.salio.gastos += v; }
       else if (m.cat === CAT_INTERES) r.aparte.intereses += v;
       else r.aparte.tarjeta += v;
     } else if (m.tipo === "traslado") {
       if (d === "tengo" && h === "tengo") continue; // plata tuya que cambia de bolsillo
       if (h === "tengo") { if (d === "debo") r.entro.prestamos += v; else r.entro.devueltos += v; }
-      else if (d === "tengo") { if (h === "debo") r.salio.abonos += v; else r.salio.prestaste += v; }
+      else if (d === "tengo") { if (h === "debo") { r.salio.abonos += v; otroMes(m); } else r.salio.prestaste += v; }
     } else if (m.tipo === "ajuste") { if (h === "tengo") r.aparte.ajustes += v; else if (d === "tengo") r.aparte.ajustes -= v; }
   }
+  r.adelantado.meses.sort(); r.atrasado.meses.sort();
   r.entro.total = r.entro.ingresos + r.entro.prestamos + r.entro.devueltos;
   r.salio.total = r.salio.gastos + r.salio.fijos + r.salio.abonos + r.salio.prestaste;
   r.balance = r.entro.total - r.salio.total;
@@ -943,8 +998,8 @@ function filaObligacion(o, conPagar) {
   const ico = o.clase === "fijo" ? ICON.fijo : iconoCuenta(cuenta(o.id));
   const falta = pendienteDe(o);
   const montoTx = o.estado === "pagado" ? mon(o.pagado) : o.monto > 0 ? mon(falta || o.monto) : '<small>Sin cuota</small>';
-  const boton = conPagar && o.estado !== "pagado" ? '<button class="bt sm" data-act="pagar" data-arg="' + o.clase + ":" + o.id + '">' + (o.clase === "fijo" ? "Pagar" : "Abonar") + "</button>" : "";
-  const arg = o.clase + ":" + o.id + ":" + o.ym;
+  const arg = o.clase + ":" + o.id + ":" + o.ym; // el mes va con el botón: el pago es de ese mes (HAL-016)
+  const boton = conPagar && o.estado !== "pagado" ? '<button class="bt sm" data-act="pagar" data-arg="' + arg + '">' + (o.clase === "fijo" ? "Pagar" : "Abonar") + "</button>" : "";
   const editar = o.estado === "sinDia" ? ' · <button class="enlace" data-act="' + (o.clase === "fijo" ? "fijo" : "cuenta") + '" data-arg="' + o.id + '">Poner día</button>'
     : conPagar && o.estado === "parcial" ? ' · <button class="enlace" data-act="dar-pagado" data-arg="' + arg + '">Ya quedó pagado</button>'
     : conPagar && porCierre(o) ? ' · <button class="enlace" data-act="reabrir-pago" data-arg="' + arg + '">Reabrir</button>' : "";
@@ -988,6 +1043,7 @@ function presentarMov(m) {
   else { v = m.hacia ? m.valor : -m.valor; ico = ICON.ajuste; l2 = CAT_AJUSTE + " · " + nombreCuenta(m.hacia || m.desde); }
   if (c) { v = efecto(m, c); cls = v > 0 ? "pos" : ""; }
   if (APERTURA.some((p) => p.includes(m.id)) && aperturaExcluida().has(m.id)) l2 += " · apertura, no cuenta en Tu mes";
+  if (m.periodo) l2 += " · pago de " + etiquetaMes(m.periodo, ymDe(m.fecha)).toLowerCase(); // HAL-016
   const titulo = m.nota || (m.fijo && fijo(m.fijo) ? fijo(m.fijo).nombre : m.cat) || (m.tipo === "traslado" ? "Traslado" : "Movimiento");
   const signo = m.tipo === "traslado" && !c ? fmt(v) : fmt(v, true);
   return '<button class="mv" data-act="editar" data-arg="' + m.id + '"><span class="ico ' + icls + '">' + ico + '</span><span class="fx"><b>' + esc(titulo) + "</b><small>" + esc(l2) + '</small></span><span class="m ' + cls + '">' + signo + "</span></button>";
@@ -1055,7 +1111,7 @@ function tarjetaDeuda(c, i, cobrar) {
   const pct = Math.round(i.avance * 100);
   return '<div class="card deuda"><div class="d-top"><span class="ico">' + iconoCuenta(c) + '</span><span class="fx"><b>' + esc(c.nombre) + "</b><small>" + (cobrar ? "Te debe" : "Debes") + "</small></span>" + mon(i.pendiente, cobrar ? "pos" : "neg") + '</div><div class="barra"><i style="width:' + pct + '%"></i></div><small>' + (cobrar ? "Te ha devuelto " : "Has pagado ") + fmt(i.abonado) + " de " + fmt(i.prestado) + " (" + pct + " %)" + (i.aFavor ? " · a tu favor " + fmt(i.aFavor) : "") + "</small>" +
     (cobrar ? "" : '<div class="d-datos"><small>Cuota: ' + (c.cuota ? fmt(c.cuota) : "sin definir") + "</small><small>Día de pago: " + (c.diaPago || "sin definir") + "</small>" + (i.intereses ? "<small>Intereses y comisiones: " + fmt(i.intereses) + "</small>" : "") + (i.ultimoAbono ? "<small>Último abono: " + fechaCorta(i.ultimoAbono.fecha) + "</small>" : "") + "</div>") +
-    '<div class="btns"><button class="bt sm" data-act="' + (cobrar ? "cobrar" : "pagar") + '" data-arg="' + (cobrar ? c.id : "deuda:" + c.id) + '">' + (cobrar ? "Registrar lo que te devolvió" : "Abonar") + '</button><button class="bt sm ghost" data-act="cuenta" data-arg="' + c.id + '">Editar</button></div></div>';
+    '<div class="btns"><button class="bt sm" data-act="' + (cobrar ? "cobrar" : "pagar") + '" data-arg="' + (cobrar ? c.id : "deuda:" + c.id) + '">' + (cobrar ? "Registrar lo que te devolvió" : "Abonar") + "</button>" + (cobrar ? '<button class="bt sm ghost" data-act="prestar-mas" data-arg="' + c.id + '">Prestarle más</button>' : "") + '<button class="bt sm ghost" data-act="cuenta" data-arg="' + c.id + '">Editar</button></div></div>';
 }
 function renderDeudas() {
   const el = $("#t-deudas"), debo = activas("debo").map((c) => ({ c, i: deudaInfo(c.id) })).sort((a, b) => b.i.pendiente - a.i.pendiente);
@@ -1063,8 +1119,10 @@ function renderDeudas() {
   const total = debo.reduce((a, x) => a + x.i.pendiente, 0);
   let h = '<h1>Deudas</h1><div class="card hero"><small>Debes en total</small><span class="total">' + mon(total, total ? "neg" : "") + "</span><small>" + debo.filter((x) => x.i.pendiente).length + " deudas activas · toca Abonar para registrar un pago</small></div>";
   h += debo.length ? debo.map((x) => tarjetaDeuda(x.c, x.i, false)).join("") : '<div class="vacio"><p>No tienes deudas activas.</p></div>';
-  h += '<h2 id="cobrar" style="margin:20px 0 10px">Te deben</h2>' + (cobrar.length ? cobrar.map((x) => tarjetaDeuda(x.c, x.i, true)).join("") : '<p class="mu">Nadie te debe por ahora. Cuando prestes plata, regístralo como «Pago o traslado» hacia una cuenta de «Me deben».</p>');
-  h += '<div class="btns"><button class="bt ghost" data-act="cuenta" data-arg="" data-clase="debo">Agregar una deuda</button><button class="bt ghost" data-act="cuenta" data-arg="" data-clase="meDeben">Agregar quien te debe</button></div>';
+  // HAL-017: prestar es un solo paso. El formulario pregunta de qué cuenta sale la plata (o «ya me debía de antes»).
+  h += '<h2 id="cobrar" style="margin:20px 0 10px">Te deben</h2>' + (cobrar.length ? cobrar.map((x) => tarjetaDeuda(x.c, x.i, true)).join("") : '<p class="mu">Nadie te debe por ahora.</p>') +
+    '<div class="btns"><button class="bt" id="b-prestar" data-act="cuenta" data-arg="" data-clase="meDeben">Prestar plata</button></div>';
+  h += '<div class="btns"><button class="bt ghost" data-act="cuenta" data-arg="" data-clase="debo">Agregar una deuda</button></div>';
   if (saldadas.length) h += '<details class="sec" style="margin-top:16px"><summary><span class="fx"><b>Saldadas</b><small>' + saldadas.length + ' ya en cero, guardadas con su historia</small></span><span class="chev">' + ICON.chev + '</span></summary><div class="sec-in"><div class="lista">' + saldadas.map((c) => { const i = deudaInfo(c.id); return '<button class="fila" data-act="cuenta" data-arg="' + c.id + '"><span class="ico">' + iconoCuenta(c) + '</span><span class="fx"><b>' + esc(c.nombre) + "</b><small>" + (c.clase === "debo" ? "Pagaste " : "Te devolvieron ") + fmt(i.abonado) + (i.ultimoAbono ? " · último pago el " + fechaCorta(i.ultimoAbono.fecha) : "") + "</small></span>" + mon(i.saldo) + "</button>"; }).join("") + "</div></div></details>";
   el.innerHTML = h;
 }
@@ -1080,7 +1138,11 @@ function renderMes() {
   h += '<div class="card hero" id="m-balance"><small>Balance real del mes</small><span class="total"><span class="m ' + cls + '">' + fmt(b.balance, true) + "</span></span><small>Entró " + sinCorte(fmt(b.entro.total)) + " y salió " + sinCorte(fmt(b.salio.total)) + " de tus cuentas." + (bp.n ? " En " + MESES[Number(ant.slice(5)) - 1] + " fue " + sinCorte(fmt(bp.balance, true)) + "." : "") + "</small></div>";
   const L = (pares) => pares.filter((p) => p[1]).map((p) => linea(p[0], p[1], p[2])).join("");
   h += '<div class="card" id="m-entro"><h3>Entró</h3>' + (L([["Ingresos", b.entro.ingresos], ["Préstamos recibidos", b.entro.prestamos, "Desembolsos y avances de tus deudas"], ["Te devolvieron", b.entro.devueltos]]) || '<p class="mu">Nada entró a tus cuentas este mes.</p>') + (b.entro.total ? lineaTotal(b.entro.total) : "") + "</div>";
-  h += '<div class="card" id="m-salio"><h3>Salió</h3>' + (L([["Gastos", b.salio.gastos], ["Gastos fijos", b.salio.fijos], ["Abonos a deudas", b.salio.abonos], ["Prestaste", b.salio.prestaste]]) || '<p class="mu">Nada salió de tus cuentas este mes.</p>') + (b.salio.total ? lineaTotal(b.salio.total) : "") + "</div>";
+  // pagos de otro mes (HAL-016): cuentan aquí, cuando salió la plata; en Pagos, en su mes
+  const otros = (x, que) => (x.total ? "Incluye " + sinCorte(fmt(x.total)) + " de pagos " + que + " de " + x.meses.map((p) => etiquetaMes(p, ym).toLowerCase()).join(" y ") + "." : "");
+  const notaOtros = [otros(b.adelantado, "adelantados"), otros(b.atrasado, "atrasados")].filter(Boolean).join(" ");
+  h += '<div class="card" id="m-salio"><h3>Salió</h3>' + (L([["Gastos", b.salio.gastos], ["Gastos fijos", b.salio.fijos], ["Abonos a deudas", b.salio.abonos], ["Prestaste", b.salio.prestaste]]) || '<p class="mu">Nada salió de tus cuentas este mes.</p>') + (b.salio.total ? lineaTotal(b.salio.total) : "") +
+    (notaOtros ? '<p class="mu" id="m-otros" style="margin:8px 0 0">' + notaOtros + " En Pagos del mes cuentan en su mes.</p>" : "") + "</div>";
   const a = b.aparte;
   if (a.tarjeta || a.intereses || a.ajustes || a.apertura) {
     h += '<div class="card" id="m-aparte"><h3>Fuera de tus cuentas</h3>' + L([["Compras con tarjeta o crédito", a.tarjeta, "Cuentan cuando abonas la deuda"], ["Intereses cargados a tus deudas", a.intereses, "Del cuadre con el banco"], ["Deudas que ya traías", a.apertura, "Al empezar con Al Día: no entraron ni salieron de tus cuentas"]]) +
@@ -1337,8 +1399,10 @@ function tengoYTarjetas() { return [...activas("tengo"), ...activas("debo").filt
 function abrirRegistro(pref) {
   pref = Object.assign({}, pref || {}); for (const k of Object.keys(pref)) if (pref[k] === undefined) delete pref[k];
   const ult = cuenta(DB.aj.ultimaCuenta) && !cuenta(DB.aj.ultimaCuenta).archivada ? DB.aj.ultimaCuenta : (activas("tengo")[0] || {}).id || null;
-  F = Object.assign({ modo: "gasto", valor: null, cat: null, fijo: null, desde: ult, hacia: null, fecha: hoy(), nota: "", id: null, confirmado: false }, pref);
+  F = Object.assign({ modo: "gasto", valor: null, cat: null, fijo: null, desde: ult, hacia: null, fecha: hoy(), nota: "", id: null, confirmado: false, periodo: null }, pref);
   if (F.modo === "ingreso" && !F.hacia) F.hacia = cuenta(ult) && cuenta(ult).clase === "tengo" ? ult : (activas("tengo")[0] || {}).id || null;
+  // al editar un pago, su mes queda fijo (el que tiene); en uno nuevo sin mes, el formulario propone uno (periodoSugerido)
+  if (F.id && !F.periodo && conPeriodo(F)) F.periodo = ymDe(F.fecha);
   UI.verTodasCats = false;
   const editando = !!F.id, ajuste = F.modo === "ajuste";
   let h = "";
@@ -1376,15 +1440,24 @@ function pintarCampos() {
     if (F.modo === "gasto" && F.cat === CAT_FIJOS) {
       const fs = DB.fijos.filter((f) => f.activo || f.id === F.fijo);
       h += '<p class="lbl">¿Cuál?</p>' + (fs.length ? '<div class="chips">' + fs.map((f) => chip("fijo", f.id, esc(f.nombre), F.fijo === f.id)).join("") + "</div>" : '<p class="mu">No hay gastos fijos. Agrégalos en Ajustes.</p>');
+      h += chipsPeriodo();
     }
     if (F.modo === "gasto") { const l = tengoYTarjetas(); if (F.desde && !l.some((c) => c.id === F.desde) && cuenta(F.desde)) l.push(cuenta(F.desde)); h += '<p class="lbl">Pagaste con</p>' + chipsCuentas("desde", l, F.desde); }
     else { const l = activas("tengo"); if (F.hacia && !l.some((c) => c.id === F.hacia) && cuenta(F.hacia)) l.push(cuenta(F.hacia)); h += '<p class="lbl">Entró a</p>' + chipsCuentas("hacia", l, F.hacia); }
   } else if (F.modo === "traslado") {
     const l = activas(); for (const id of [F.desde, F.hacia]) if (id && !l.some((c) => c.id === id) && cuenta(id)) l.push(cuenta(id));
     h += '<p class="mu" style="margin-top:12px">Abonar a una deuda: sale de tu banco y va a la deuda. Sacar efectivo: sale del banco y va a Efectivo. Prestar: va a «Me deben».</p>';
-    h += '<p class="lbl">Sale de</p>' + chipsCuentas("desde", l, F.desde) + '<p class="lbl">Va a</p>' + chipsCuentas("hacia", l, F.hacia);
+    h += '<p class="lbl">Sale de</p>' + chipsCuentas("desde", l, F.desde) + '<p class="lbl">Va a</p>' + chipsCuentas("hacia", l, F.hacia) + chipsPeriodo();
   }
   box.innerHTML = h;
+}
+// «Es el pago de» (HAL-016): en el pago de un gasto fijo o el abono a una deuda. Viene marcado el mes que trae el
+// registro, o el que propone periodoSugerido. Si no es el de la fecha, se explica dónde cuenta.
+function chipsPeriodo() {
+  if (!F || !conPeriodo(F)) return "";
+  const base = ymDe(esFecha(F.fecha) ? F.fecha : hoy()), sel = F.periodo || periodoSugerido(F);
+  const nota = sel !== base ? '<small class="mu" id="rg-per-nota">Cuenta como pago de ' + etiquetaMes(sel, base).toLowerCase() + ". En «Tu mes» va en " + MESES[Number(base.slice(5)) - 1] + ", cuando salió la plata.</small>" : "";
+  return '<p class="lbl">Es el pago de</p><div class="chips" id="rg-periodo">' + mesesPago(F.fecha, sel).map((ym) => chip("periodo", ym, esc(etiquetaMes(ym, base)), ym === sel)).join("") + "</div>" + nota;
 }
 function leerForm() {
   if (!F) return;
@@ -1395,12 +1468,14 @@ function leerForm() {
 function msgForm(t, err) { const p = $("#rg-msg"); if (!p) return; p.hidden = !t; p.textContent = t || ""; p.classList.toggle("err", !!err); }
 function guardarRegistro() {
   leerForm();
-  const e = validarMov(F);
+  // el mes del pago que se ve marcado: el elegido o el propuesto (HAL-016)
+  const G = Object.assign({}, F, { periodo: conPeriodo(F) ? F.periodo || periodoSugerido(F) : null });
+  const e = validarMov(G);
   if (e) { msgForm(e, true); return; }
   const raro = F.modo === "ajuste" ? null : montoRaro(F.valor, F.modo, F.modo === "traslado" ? null : F.cat);
   if (raro && !F.confirmado) { F.confirmado = true; msgForm(raro, false); $("#rg-guardar").textContent = "Sí, guardar " + fmt(F.valor); return; }
   const nuevo = !F.id, plant = !!($("#rg-plant") && $("#rg-plant").checked);
-  const r = aplicarMov(F);
+  const r = aplicarMov(G);
   if (F.modo === "gasto") DB.aj.ultimaCuenta = F.desde; else if (F.modo === "ingreso") DB.aj.ultimaCuenta = F.hacia; else if (F.modo === "traslado" && cuenta(F.desde) && cuenta(F.desde).clase === "tengo") DB.aj.ultimaCuenta = F.desde;
   if (plant && nuevo) DB.plantillas.push({ id: nid("p"), nombre: (F.nota || "").trim() || (F.modo === "traslado" ? nombreCuenta(F.desde) + " → " + nombreCuenta(F.hacia) : F.cat), tipo: F.modo, valor: F.valor, cat: F.cat, desde: F.modo === "ingreso" ? null : F.desde, hacia: F.modo === "gasto" ? null : F.hacia, fijo: F.fijo });
   const tocadas = [r.mov.desde, r.mov.hacia, r.antes && r.antes.desde, r.antes && r.antes.hacia];
@@ -1410,7 +1485,8 @@ function guardarRegistro() {
   cerrarSheet();
   render();
   toast((nuevo ? "Guardado: " + fmt(r.mov.valor) : "Cambios guardados") + (cambios.length ? " · " + cambios.join(" · ") : ""), () => {
-    if (r.antes) Object.assign(DB.movs.find((m) => m.id === r.mov.id), r.antes); else DB.movs = DB.movs.filter((m) => m.id !== r.mov.id);
+    // volver a la versión anterior entera: una clave que la edición agregó (como «periodo») también se va
+    if (r.antes) { const x = DB.movs.find((m) => m.id === r.mov.id); if (x) { for (const k of Object.keys(x)) delete x[k]; Object.assign(x, r.antes); } } else DB.movs = DB.movs.filter((m) => m.id !== r.mov.id);
     revisarArchivo(tocadas, null); guardarDB("movs", "cuentas"); render(); toast("Deshecho");
   });
 }
@@ -1486,7 +1562,7 @@ function guardarCuadre() {
 let CE = null; // cuenta en edición
 function abrirCuenta(id, clase) {
   const c = id ? cuenta(id) : null, nueva = !c, usada = c && tieneMovs(c.id);
-  CE = c ? clon(c) : { id: null, nombre: "", clase: clase || "tengo", tipo: TIPOS[clase || "tengo"][0][0], saldoInicial: 0, fechaInicial: hoy(), cuota: null, diaPago: null, archivada: false, cerrados: [], orden: DB.cuentas.length };
+  CE = c ? clon(c) : { id: null, nombre: "", clase: clase || "tengo", tipo: TIPOS[clase || "tengo"][0][0], saldoInicial: 0, fechaInicial: hoy(), cuota: null, diaPago: null, archivada: false, cerrados: [], orden: DB.cuentas.length, via: null };
   let h = '<label class="lbl" for="ce-nombre">Nombre</label><input class="in" id="ce-nombre" maxlength="50" autocomplete="off" value="' + esc(CE.nombre) + '" placeholder="Por ejemplo: mi banco, billetera o tarjeta">';
   h += '<p class="lbl">Es algo que…</p><div class="chips" id="ce-clase">' + Object.keys(CLASES).map((k) => '<button class="chip' + (CE.clase === k ? " on" : "") + '" data-act="ce-clase" data-arg="' + k + '"' + (usada && CE.clase !== k ? " disabled" : "") + ">" + ({ tengo: "Tengo (banco, billetera, efectivo)", debo: "Debo (tarjeta, crédito)", meDeben: "Me deben" })[k] + "</button>").join("") + "</div>" + (usada ? '<p class="mu">Tiene movimientos, así que no cambia de clase.</p>' : "");
   h += '<div id="ce-resto"></div><p class="msg err" id="ce-msg" hidden></p><div class="btns"><button class="bt full" data-act="ce-guardar">Guardar</button></div>';
@@ -1495,15 +1571,26 @@ function abrirCuenta(id, clase) {
   abrirSheet(nueva ? "Agregar cuenta" : "Editar cuenta", h, () => { CE = null; });
   pintarCuenta();
 }
+// Prestar plata o recibir un préstamo en un solo paso (HAL-017, 2026-12-02): al agregar a quien te debe, o una deuda con
+// una persona o un crédito, se pregunta de qué cuenta salió la plata (o a cuál entró). Con una cuenta, la persona o la
+// deuda empieza en 0 y el monto va como un traslado: tu cuenta baja o sube, y no cuenta como gasto ni como ingreso.
+// «Ya me debía de antes» (o «ya la debía») es el saldo inicial de siempre. Las tarjetas no: su deuda viene de compras.
+function prestamoNuevo() { return !!CE && !CE.id && (CE.clase === "meDeben" || (CE.clase === "debo" && CE.tipo !== "tarjeta")); }
 function pintarCuenta() {
   const box = $("#ce-resto"); if (!box || !CE) return;
-  const debo = CE.clase === "debo", mal = CE.clase === "tengo" && CE.saldoInicial < 0;
-  const lbl = { tengo: "Saldo al empezar", debo: "Debías al empezar", meDeben: "Te debían al empezar" }[CE.clase];
-  const ayuda = { tengo: "Lo que tenía esta cuenta en la fecha de abajo. Si es nueva, el saldo de hoy.", debo: "Lo que debías en la fecha de abajo. Si la deuda empieza hoy con un desembolso, deja 0 y registra el desembolso como «Pago o traslado» de la deuda a tu banco.", meDeben: "Lo que te debían en la fecha de abajo." }[CE.clase];
+  const debo = CE.clase === "debo", mal = CE.clase === "tengo" && CE.saldoInicial < 0, pres = prestamoNuevo(), meDeben = CE.clase === "meDeben";
+  const conVia = pres && !!CE.via && CE.via !== "antes";
+  const lbl = pres ? (meDeben ? "¿Cuánto te debe?" : "¿Cuánto debes?") : { tengo: "Saldo al empezar", debo: "Debías al empezar", meDeben: "Te debían al empezar" }[CE.clase];
+  const ayuda = pres ? "" : { tengo: "Lo que tenía esta cuenta en la fecha de abajo. Si es nueva, el saldo de hoy.", debo: "Lo que debías en la fecha de abajo. Si la deuda empieza hoy con un desembolso, deja 0 y registra el desembolso como «Pago o traslado» de la deuda a tu banco.", meDeben: "Lo que te debían en la fecha de abajo." }[CE.clase];
   let h = '<p class="lbl">Tipo</p><div class="chips">' + TIPOS[CE.clase].map((t) => '<button class="chip' + (CE.tipo === t[0] ? " on" : "") + '" data-act="ce-tipo" data-arg="' + t[0] + '">' + t[1] + "</button>").join("") + "</div>";
-  h += '<label class="lbl" for="ce-saldo">' + lbl + '</label><div class="monto sm"><span>$</span><input id="ce-saldo" inputmode="decimal" autocomplete="off" placeholder="0" value="' + enCampo(Math.abs(CE.saldoInicial)) + '"></div><small>' + ayuda + "</small>";
+  h += '<label class="lbl" for="ce-saldo">' + lbl + '</label><div class="monto sm"><span>$</span><input id="ce-saldo" inputmode="decimal" autocomplete="off" placeholder="0" value="' + enCampo(Math.abs(CE.saldoInicial)) + '"></div>' + (ayuda ? "<small>" + ayuda + "</small>" : "");
+  if (pres) {
+    const op = (id, txt) => '<button class="chip' + (CE.via === id ? " on" : "") + '" data-act="ce-via" data-arg="' + esc(id) + '">' + txt + "</button>";
+    h += '<p class="lbl">' + (meDeben ? "¿De dónde salió la plata?" : "¿Entró a una de tus cuentas?") + '</p><div class="chips" id="ce-via">' + activas("tengo").map((c) => op(c.id, esc(c.nombre))).join("") + op("antes", meDeben ? "Ya me debía de antes" : "No, ya la debía") + "</div>" +
+      "<small>" + (meDeben ? "Si se la prestas ahora, elige de qué cuenta sale: esa cuenta baja y no cuenta como gasto. Si ya te debía, no toca tus cuentas." : "Si te prestaron o te desembolsaron ahora, elige a qué cuenta entró: esa cuenta sube y no cuenta como ingreso. Si ya la debías, no toca tus cuentas.") + "</small>";
+  }
   if (CE.clase === "tengo") h += '<label class="chk"><input type="checkbox" id="ce-neg"' + (mal ? " checked" : "") + "> Estaba en negativo (sobregiro)</label>";
-  h += '<label class="lbl" for="ce-fecha">Desde la fecha</label><input class="in" id="ce-fecha" type="date" max="' + hoy() + '" value="' + CE.fechaInicial + '">';
+  h += '<label class="lbl" for="ce-fecha">' + (conVia ? (meDeben ? "Fecha del préstamo" : "Fecha en que entró") : "Desde la fecha") + '</label><input class="in" id="ce-fecha" type="date" max="' + hoy() + '" value="' + CE.fechaInicial + '">';
   if (debo) h += '<label class="lbl" for="ce-cuota">Cuota mensual <small>(opcional)</small></label><div class="monto sm"><span>$</span><input id="ce-cuota" inputmode="decimal" autocomplete="off" placeholder="0" value="' + enCampo(CE.cuota) + '"></div><label class="lbl" for="ce-dia">Día de pago <small>(1 a 31, opcional)</small></label><input class="in" id="ce-dia" type="number" inputmode="numeric" min="1" max="31" value="' + (CE.diaPago || "") + '">';
   if (CE.id) h += '<label class="chk"><input type="checkbox" id="ce-arch"' + (CE.archivada ? " checked" : "") + "> Archivada (no sale en las listas; conserva su historia)</label>";
   box.innerHTML = h;
@@ -1522,14 +1609,33 @@ function leerCuenta() {
   if (!CE.nombre) return "Escribe el nombre.";
   if (!esFecha(CE.fechaInicial) || CE.fechaInicial > hoy()) return "La fecha no es válida.";
   if (DB.cuentas.some((c) => c.id !== CE.id && c.nombre.trim().toLowerCase() === CE.nombre.toLowerCase())) return "Ya hay una cuenta con ese nombre.";
+  if (prestamoNuevo() && CE.saldoInicial !== 0) { // HAL-017: con monto, hay que decir de dónde salió (o a dónde entró)
+    if (!CE.via) return CE.clase === "meDeben" ? "Elige de dónde salió la plata, o «Ya me debía de antes»." : "Elige a qué cuenta entró la plata, o «No, ya la debía».";
+    if (CE.via !== "antes" && !(cuenta(CE.via) && cuenta(CE.via).clase === "tengo")) return "Esa cuenta ya no está: elige otra.";
+  }
   return null;
 }
 function guardarCuenta() {
   const e = leerCuenta(), p = $("#ce-msg");
   if (e) { p.hidden = false; p.textContent = e; return; }
-  if (!CE.id) { CE.id = nid("c"); DB.cuentas.push(clon(CE)); if (CE.clase === "tengo" && !DB.aj.ultimaCuenta) DB.aj.ultimaCuenta = CE.id; }
-  else if (cuenta(CE.id)) Object.assign(cuenta(CE.id), clon(CE));
-  else DB.cuentas.push(clon(CE)); // la borraron en otro equipo mientras la editabas: queda tu versión
+  const via = prestamoNuevo() && CE.saldoInicial !== 0 && CE.via && CE.via !== "antes" ? CE.via : null;
+  const datos = clon(CE); delete datos.via; // «via» es del formulario, no de la cuenta
+  if (!CE.id) {
+    const id = (datos.id = nid("c"));
+    if (via) { // HAL-017: el préstamo es un traslado desde (o hacia) tu cuenta, no un gasto ni un ingreso
+      const r = nuevaCuentaConPrestamo(datos, via);
+      if (r.error) { p.hidden = false; p.textContent = r.error; return; }
+      guardarDB("cuentas", "movs", "aj"); pedirPersistencia(); cerrarSheet(); render();
+      toast((datos.clase === "meDeben" ? "Préstamo guardado: salieron " + fmt(r.monto) + " de " : "Deuda guardada: entraron " + fmt(r.monto) + " a ") + nombreCuenta(via), () => {
+        DB.movs = DB.movs.filter((m) => m.id !== r.mov.id); DB.cuentas = DB.cuentas.filter((c) => c.id !== id); guardarDB("cuentas", "movs"); render(); toast("Deshecho");
+      });
+      return;
+    }
+    DB.cuentas.push(datos);
+    if (datos.clase === "tengo" && !DB.aj.ultimaCuenta) DB.aj.ultimaCuenta = id;
+  }
+  else if (cuenta(CE.id)) Object.assign(cuenta(CE.id), datos);
+  else DB.cuentas.push(datos); // la borraron en otro equipo mientras la editabas: queda tu versión
   guardarDB("cuentas", "aj"); pedirPersistencia(); cerrarSheet(); render(); toast("Cuenta guardada");
 }
 function borrarCuenta() {
@@ -1777,9 +1883,9 @@ function seccionGoogle() {
 const AYUDA = {
   inicio: ["Inicio", "<h3>Lo que tienes</h3><p>La suma de tus cuentas (banco, billetera, efectivo) según lo que registras. Toca una cuenta para ver solo sus movimientos.</p><h3>Debes y te deben</h3><p>El total de tus deudas y de lo que te deben. Los detalles están en Deudas.</p><h3>Próximos 7 días</h3><p>Los gastos fijos y las cuotas que vencen pronto, y lo vencido de este mes. «Pagar» o «Abonar» te deja el movimiento listo: solo revisas y guardas.</p><h3>Cuadrar con el banco</h3><p>Una vez por semana, escribe el saldo real de tu banco, tu billetera y tu efectivo. Si no coincide, Al Día registra la diferencia como «Ajuste de cuadre», a la vista, para que nada quede escondido. Una vez al mes, cuadra también tus créditos y tarjetas con lo que el banco dice que debes.</p><h3>Avisos</h3><p>Salen arriba al abrir la app: pagos vencidos, respaldo pendiente, cuadre y, si conectaste Tu Google, cuando no se ha podido sincronizar o el correo dejó de revisar tus pagos. «Ocultar hoy» los guarda hasta mañana. La app no manda notificaciones.</p>"],
   movs: ["Movimientos", "<p>Todo lo que registras, por mes y por día. El mes más reciente sale abierto; toca otro para abrirlo.</p><h3>Buscar y filtrar</h3><p>Busca por descripción, categoría, cuenta o monto. Filtra por cuenta (para ver lo que entró y salió de ella) o por tipo.</p><h3>Corregir o borrar</h3><p>Toca un movimiento para cambiarlo o borrarlo. Siempre puedes deshacer justo después.</p><h3>Tipos</h3><ul><li><b>Gasto</b>: sale plata de una cuenta o de tu tarjeta.</li><li><b>Ingreso</b>: entra plata a una cuenta.</li><li><b>Pago o traslado</b>: pasa plata de una cuenta a otra: abonar a una deuda, sacar efectivo, prestar o recibir un desembolso.</li><li><b>Ajuste de cuadre</b>: la diferencia con tu banco al cuadrar.</li></ul>"],
-  pagos: ["Pagos del mes", "<p>Tus gastos fijos y las cuotas de tus deudas en el mes, con su estado: pagado, parcial, pendiente, vence hoy, vencido o sin día de pago.</p><h3>¿Cómo sabe que pagaste?</h3><p>Un gasto fijo cuenta como pagado cuando registras un gasto en «Gastos fijos» y eliges cuál. Una deuda, cuando registras un abono hacia ella ese mes. Si pagaste menos que el monto, sale como parcial.</p><h3>Recibos que cambian cada mes</h3><p>La luz, el agua o el celular no cuestan lo mismo cada mes. Si ya pagaste el recibo y sale como parcial, toca «Ya quedó pagado»: queda pagado ese mes y el próximo vuelve a salir. Sirve también para lo que pagas por partes, cuando terminas. Si fue un error, toca «Reabrir» en Pagos del mes.</p><h3>Pagar</h3><p>«Pagar» o «Abonar» abre el registro con todo listo; revisa el monto y guarda.</p><h3>Sin día de pago</h3><p>Ponle el día y la cuota en Ajustes › Cuentas (deudas) o Ajustes › Gastos fijos para que te avise a tiempo.</p>"],
-  deudas: ["Deudas", "<p>Cuánto debes en cada deuda, cuánto llevas pagado y cuánto te falta. La barra es lo pagado frente a todo lo que la deuda ha crecido (desembolsos, compras con la tarjeta e intereses).</p><h3>Abonar</h3><p>Registra el pago: sale de tu banco y va a la deuda. Cuando llega a cero, la deuda pasa a «Saldadas» con su historia.</p><h3>Tarjeta de crédito</h3><p>Si compras con la tarjeta, registra un gasto y en «Pagaste con» elige la tarjeta: la deuda sube sola. Los intereses y la cuota de manejo van como gasto en «Intereses y comisiones», pagados con la tarjeta.</p><h3>Cuadrar tus deudas</h3><p>Al Día resta cada cuota completa, pero el banco solo baja el capital: el resto son intereses y seguros. Una vez al mes, después de pagar, ve a Inicio › Cuadrar con el banco y escribe el saldo pendiente de cada crédito o tarjeta. Lo que debas de más queda como gasto en «Intereses y comisiones».</p><h3>Te deben</h3><p>Cuando prestas plata, regístralo como «Pago o traslado» desde tu banco hacia la persona. Cuando te devuelve, al revés.</p>"],
-  mes: ["Tu mes", "<h3>Balance real del mes</h3><p>Lo que entró a tus cuentas (banco, billetera, efectivo) menos lo que salió de ellas, como el «Balance real del mes» de tu Excel: ingresos y préstamos recibidos, menos gastos, gastos fijos, abonos a deudas y lo que prestaste. Pasar plata de una cuenta tuya a otra no cuenta.</p><h3>Fuera de tus cuentas</h3><p>Lo que compraste con tarjeta y los intereses que el banco cargó a tus deudas no salieron de tus cuentas ese mes: salen cuando abonas la deuda. Por eso van aparte, para no contarlos dos veces. Los ajustes de cuadre también van aparte: el balance más los ajustes es lo que cambió lo que tienes.</p><h3>Presupuestos</h3><p>Un tope de cada mes para una categoría de gastos, como restaurantes. La barra es lo que llevas en el mes, también lo pagado con tarjeta: se pone amarilla cerca del tope y roja cuando te pasas. Si te pasas este mes, Inicio te avisa. Toca un presupuesto para cambiarlo o quitarlo. Se guarda en tu Google y se ve igual en el PC.</p><h3>En qué gastaste</h3><p>Todos tus gastos del mes por categoría, también los que pagaste con tarjeta. Toca una categoría para ver sus gastos en Movimientos.</p><h3>Otros meses</h3><p>Con las flechas ves los meses anteriores. Un mes viejo puede no dar exactamente igual que en tu Excel: aquí las compras con tarjeta y los cuadres van aparte. Las deudas que ya traías al empezar con Al Día (en enero) no cuentan como entró ni salió: van en «Fuera de tus cuentas».</p><h3>Tu año</h3><p>Al final hay tres gráficas de los últimos 12 meses: lo que entró y salió de tus cuentas; una categoría de gastos o de ingresos que eliges; y tu patrimonio, lo que tienes y te deben menos lo que debes, al cierre de cada mes. Toca una gráfica para ver un mes: su valor sale debajo. «Ver como tabla» trae todos los valores. Los intereses salen el mes en que cuadras tus deudas con el banco, así que ese mes puede traer varios juntos.</p><p>Al Día muestra tus números; no te dice qué hacer con tu plata.</p>"],
+  pagos: ["Pagos del mes", "<p>Tus gastos fijos y las cuotas de tus deudas en el mes, con su estado: pagado, parcial, pendiente, vence hoy, vencido o sin día de pago.</p><h3>¿Cómo sabe que pagaste?</h3><p>Un gasto fijo cuenta como pagado cuando registras un gasto en «Gastos fijos» y eliges cuál. Una deuda, cuando registras un abono hacia ella ese mes. Si pagaste menos que el monto, sale como parcial.</p><h3>Recibos que cambian cada mes</h3><p>La luz, el agua o el celular no cuestan lo mismo cada mes. Si ya pagaste el recibo y sale como parcial, toca «Ya quedó pagado»: queda pagado ese mes y el próximo vuelve a salir. Sirve también para lo que pagas por partes, cuando terminas. Si fue un error, toca «Reabrir» en Pagos del mes.</p><h3>Pagar</h3><p>«Pagar» o «Abonar» abre el registro con todo listo; revisa el monto y guarda.</p><h3>Pagos adelantados o atrasados</h3><p>Cada pago dice de qué mes es («Es el pago de»). Si pagas el 30 de noviembre el arriendo que vence el 1 de diciembre, es el pago de diciembre: noviembre no lo cuenta dos veces y diciembre ya no te lo cobra. «Pagar» lo marca solo con el mes del pago que tocaste. Al registrar a mano viene marcado el mes de la fecha, o el siguiente si el de la fecha ya está pagado; si es un pago atrasado, toca su mes. En «Tu mes» el pago sale cuando salió la plata.</p><h3>Sin día de pago</h3><p>Ponle el día y la cuota en Ajustes › Cuentas (deudas) o Ajustes › Gastos fijos para que te avise a tiempo.</p>"],
+  deudas: ["Deudas", "<p>Cuánto debes en cada deuda, cuánto llevas pagado y cuánto te falta. La barra es lo pagado frente a todo lo que la deuda ha crecido (desembolsos, compras con la tarjeta e intereses).</p><h3>Abonar</h3><p>Registra el pago: sale de tu banco y va a la deuda. Cuando llega a cero, la deuda pasa a «Saldadas» con su historia.</p><h3>Tarjeta de crédito</h3><p>Si compras con la tarjeta, registra un gasto y en «Pagaste con» elige la tarjeta: la deuda sube sola. Los intereses y la cuota de manejo van como gasto en «Intereses y comisiones», pagados con la tarjeta.</p><h3>Cuadrar tus deudas</h3><p>Al Día resta cada cuota completa, pero el banco solo baja el capital: el resto son intereses y seguros. Una vez al mes, después de pagar, ve a Inicio › Cuadrar con el banco y escribe el saldo pendiente de cada crédito o tarjeta. Lo que debas de más queda como gasto en «Intereses y comisiones».</p><h3>Te deben</h3><p>Toca «Prestar plata»: escribe a quién, cuánto y de qué cuenta salió. Esa cuenta baja, lo que te deben sube y no cuenta como gasto. Si ya te debía de antes, elige «Ya me debía de antes»: no toca tus cuentas. «Prestarle más» suma otro préstamo a la misma persona, y «Registrar lo que te devolvió» es al revés.</p><h3>Te prestaron</h3><p>Al agregar una deuda con una persona o un crédito, elige a qué cuenta entró la plata: esa cuenta sube y la deuda empieza con ese monto.</p>"],
+  mes: ["Tu mes", "<h3>Balance real del mes</h3><p>Lo que entró a tus cuentas (banco, billetera, efectivo) menos lo que salió de ellas, como el «Balance real del mes» de tu Excel: ingresos y préstamos recibidos, menos gastos, gastos fijos, abonos a deudas y lo que prestaste. Pasar plata de una cuenta tuya a otra no cuenta. Un pago adelantado (el arriendo de diciembre pagado en noviembre) cuenta el mes en que salió la plata; una nota debajo de «Salió» dice de qué mes era.</p><h3>Fuera de tus cuentas</h3><p>Lo que compraste con tarjeta y los intereses que el banco cargó a tus deudas no salieron de tus cuentas ese mes: salen cuando abonas la deuda. Por eso van aparte, para no contarlos dos veces. Los ajustes de cuadre también van aparte: el balance más los ajustes es lo que cambió lo que tienes.</p><h3>Presupuestos</h3><p>Un tope de cada mes para una categoría de gastos, como restaurantes. La barra es lo que llevas en el mes, también lo pagado con tarjeta: se pone amarilla cerca del tope y roja cuando te pasas. Si te pasas este mes, Inicio te avisa. Toca un presupuesto para cambiarlo o quitarlo. Se guarda en tu Google y se ve igual en el PC.</p><h3>En qué gastaste</h3><p>Todos tus gastos del mes por categoría, también los que pagaste con tarjeta. Toca una categoría para ver sus gastos en Movimientos.</p><h3>Otros meses</h3><p>Con las flechas ves los meses anteriores. Un mes viejo puede no dar exactamente igual que en tu Excel: aquí las compras con tarjeta y los cuadres van aparte. Las deudas que ya traías al empezar con Al Día (en enero) no cuentan como entró ni salió: van en «Fuera de tus cuentas».</p><h3>Tu año</h3><p>Al final hay tres gráficas de los últimos 12 meses: lo que entró y salió de tus cuentas; una categoría de gastos o de ingresos que eliges; y tu patrimonio, lo que tienes y te deben menos lo que debes, al cierre de cada mes. Toca una gráfica para ver un mes: su valor sale debajo. «Ver como tabla» trae todos los valores. Los intereses salen el mes en que cuadras tus deudas con el banco, así que ese mes puede traer varios juntos.</p><p>Al Día muestra tus números; no te dice qué hacer con tu plata.</p>"],
   ajustes: ["Ajustes", "<h3>Cuentas</h3><p>Tus bancos, billeteras y efectivo (lo que tienes), tus tarjetas y créditos (lo que debes) y las personas que te deben. A las deudas ponles cuota y día de pago para que salgan en Pagos del mes.</p><h3>Gastos fijos</h3><p>Arriendo, recibos, internet… con su monto y su día.</p><h3>Tu Google</h3><p>Conecta el celular y el PC a tu propia hoja de Google con el enlace que sale en la hoja (menú Al Día › Enlace para conectar un equipo). Desde ahí todo se sincroniza solo: al abrir la app, unos segundos después de guardar y al volver la conexión. Sin internet la app sigue funcionando y sube lo pendiente después. Si algo falla por más de 2 días, te avisa al abrir.</p><h3>Respaldo</h3><p>Sin Tu Google, tus datos viven solo en este celular. «Compartir respaldo» te deja guardar una copia en tu Drive, tu correo o un chat contigo mismo. Para recuperarlos, «Restaurar desde un archivo».</p><h3>Privacidad</h3><p>El ojo de arriba oculta los montos, para abrir la app en público.</p>"],
 };
 function abrirAyuda(tab) { const a = AYUDA[tab] || AYUDA.inicio; abrirSheet("¿Cómo funciona? · " + a[0], '<div class="ayuda">' + a[1] + '</div><div class="btns"><button class="bt full ghost" data-act="recorrido">Ver el recorrido completo</button></div>'); }
@@ -1857,20 +1963,23 @@ const ACT = {
   "ocultar-aviso": (b) => { const h = hoy(), oc = store.get(K.avisos, {}); const ids = oc && oc.fecha === h && Array.isArray(oc.ids) ? oc.ids : []; store.set(K.avisos, { fecha: h, ids: [...new Set([...ids, b.dataset.arg])] }); render(); },
   "ver-cuenta": (b) => { UI.filtroCuenta = b.dataset.arg; UI.filtroTipo = ""; UI.buscar = ""; UI.abiertos = {}; irA("movs"); },
   "limpiar-filtros": () => { UI.filtroCuenta = ""; UI.filtroTipo = ""; UI.buscar = ""; render(); },
-  editar: (b) => { const m = DB.movs.find((x) => x.id === b.dataset.arg); if (m) abrirRegistro({ id: m.id, modo: m.tipo, valor: m.valor, cat: m.cat, fijo: m.fijo, desde: m.desde, hacia: m.hacia, fecha: m.fecha, nota: m.nota }); },
+  editar: (b) => { const m = DB.movs.find((x) => x.id === b.dataset.arg); if (m) abrirRegistro({ id: m.id, modo: m.tipo, valor: m.valor, cat: m.cat, fijo: m.fijo, desde: m.desde, hacia: m.hacia, fecha: m.fecha, nota: m.nota, periodo: m.periodo || null }); },
+  // «Pagar» o «Abonar» de una obligación: el pago es del mes de esa obligación (HAL-016). Sin mes (el «Abonar» de
+  // Deudas), el formulario propone uno.
   pagar: (b) => {
-    const [clase, id] = b.dataset.arg.split(":"), o = [...obligaciones(), ...obligaciones(UI.mesPagos || ymDe(hoy()))].find((x) => x.clase === clase && x.id === id);
-    if (clase === "fijo") { const f = fijo(id); if (!f) return; abrirRegistro({ modo: "gasto", cat: CAT_FIJOS, fijo: id, valor: o ? pendienteDe(o) || f.monto || null : f.monto || null, desde: f.cuenta && cuenta(f.cuenta) ? f.cuenta : undefined, nota: f.nombre }); }
-    else { const c = cuenta(id); if (!c) return; const desde = cuenta(DB.aj.ultimaCuenta) && cuenta(DB.aj.ultimaCuenta).clase === "tengo" ? DB.aj.ultimaCuenta : (activas("tengo")[0] || {}).id; abrirRegistro({ modo: "traslado", hacia: id, desde, valor: c.cuota ? (o ? pendienteDe(o) : c.cuota) || c.cuota : null, nota: "Abono " + c.nombre }); }
+    const [clase, id, ymArg] = b.dataset.arg.split(":"), conMes = esMes(ymArg), ym = conMes ? ymArg : ymDe(hoy());
+    const o = obligaciones(ym).find((x) => x.clase === clase && x.id === id), periodo = conMes ? ym : null;
+    if (clase === "fijo") { const f = fijo(id); if (!f) return; abrirRegistro({ modo: "gasto", cat: CAT_FIJOS, fijo: id, valor: o ? pendienteDe(o) || f.monto || null : f.monto || null, desde: f.cuenta && cuenta(f.cuenta) ? f.cuenta : undefined, nota: f.nombre, periodo }); }
+    else { const c = cuenta(id); if (!c) return; const desde = cuenta(DB.aj.ultimaCuenta) && cuenta(DB.aj.ultimaCuenta).clase === "tengo" ? DB.aj.ultimaCuenta : (activas("tengo")[0] || {}).id; abrirRegistro({ modo: "traslado", hacia: id, desde, valor: c.cuota ? (o ? pendienteDe(o) : c.cuota) || c.cuota : null, nota: "Abono " + c.nombre, periodo }); }
   },
   // «Ya quedó pagado» y «Reabrir» (2026-11-19), con Deshacer
   "dar-pagado": (b) => cambiarPagado(b.dataset.arg, true),
   "reabrir-pago": (b) => cambiarPagado(b.dataset.arg, false),
   cobrar: (b) => { const c = cuenta(b.dataset.arg); if (!c) return; abrirRegistro({ modo: "traslado", desde: c.id, hacia: (activas("tengo")[0] || {}).id, nota: "Devolución de " + c.nombre }); },
-  "rg-modo": (b) => { leerForm(); F.modo = b.dataset.arg; F.cat = null; F.fijo = null; F.confirmado = false; if (F.modo === "ingreso") { F.hacia = cuenta(F.desde) && cuenta(F.desde).clase === "tengo" ? F.desde : (activas("tengo")[0] || {}).id; F.desde = null; } else if (F.modo === "gasto") { F.desde = F.desde || F.hacia; F.hacia = null; } else { F.desde = F.desde || (activas("tengo")[0] || {}).id; } $$(".seg button").forEach((x) => x.classList.toggle("on", x === b)); msgForm(""); $("#rg-guardar").textContent = "Guardar"; pintarCampos(); },
-  "rg-set": (b) => { F[b.dataset.k] = b.dataset.v; if (b.dataset.k === "cat" && b.dataset.v !== CAT_FIJOS) F.fijo = null; if (b.dataset.k === "fijo") { const f = fijo(b.dataset.v); if (f && !parseMonto($("#rg-valor").value) && f.monto) $("#rg-valor").value = enCampo(f.monto); } F.confirmado = false; $("#rg-guardar").textContent = "Guardar"; msgForm(""); pintarCampos(); },
+  "rg-modo": (b) => { leerForm(); F.modo = b.dataset.arg; F.cat = null; F.fijo = null; F.periodo = null; F.confirmado = false; if (F.modo === "ingreso") { F.hacia = cuenta(F.desde) && cuenta(F.desde).clase === "tengo" ? F.desde : (activas("tengo")[0] || {}).id; F.desde = null; } else if (F.modo === "gasto") { F.desde = F.desde || F.hacia; F.hacia = null; } else { F.desde = F.desde || (activas("tengo")[0] || {}).id; } $$(".seg button").forEach((x) => x.classList.toggle("on", x === b)); msgForm(""); $("#rg-guardar").textContent = "Guardar"; pintarCampos(); },
+  "rg-set": (b) => { F[b.dataset.k] = b.dataset.v; if (b.dataset.k === "cat" && b.dataset.v !== CAT_FIJOS) F.fijo = null; if (["cat", "fijo", "hacia"].includes(b.dataset.k)) F.periodo = null; /* otro pago: el mes se vuelve a proponer */ if (b.dataset.k === "fijo") { const f = fijo(b.dataset.v); if (f && !parseMonto($("#rg-valor").value) && f.monto) $("#rg-valor").value = enCampo(f.monto); } F.confirmado = false; $("#rg-guardar").textContent = "Guardar"; msgForm(""); pintarCampos(); },
   "rg-todas": () => { UI.verTodasCats = true; pintarCampos(); },
-  "rg-plantilla": (b) => { const p = DB.plantillas.find((x) => x.id === b.dataset.arg); if (!p) return; leerForm(); Object.assign(F, { modo: p.tipo, cat: p.cat, fijo: p.fijo, desde: p.desde || F.desde, hacia: p.hacia || null, nota: F.nota || p.nombre, confirmado: false }); if (p.valor) $("#rg-valor").value = enCampo(p.valor); $("#rg-nota").value = F.nota; $$(".seg button").forEach((x) => x.classList.toggle("on", x.dataset.arg === F.modo)); pintarCampos(); },
+  "rg-plantilla": (b) => { const p = DB.plantillas.find((x) => x.id === b.dataset.arg); if (!p) return; leerForm(); Object.assign(F, { modo: p.tipo, cat: p.cat, fijo: p.fijo, desde: p.desde || F.desde, hacia: p.hacia || null, nota: F.nota || p.nombre, confirmado: false, periodo: null }); if (p.valor) $("#rg-valor").value = enCampo(p.valor); $("#rg-nota").value = F.nota; $$(".seg button").forEach((x) => x.classList.toggle("on", x.dataset.arg === F.modo)); pintarCampos(); },
   "rg-guardar": () => guardarRegistro(),
   "rg-borrar": () => borrarRegistro(),
   "toast-deshacer": () => { const f = toastFn; $("#toast").hidden = true; toastFn = null; if (f) f(); },
@@ -1896,8 +2005,11 @@ const ACT = {
     setTimeout(() => { const d = $('details[data-mes="' + ym + '"]'); if (d) d.scrollIntoView({ block: "start" }); }, 30);
   },
   cuenta: (b) => abrirCuenta(b.dataset.arg || null, b.dataset.clase),
-  "ce-clase": (b) => { if (!CE || b.disabled) return; const e = leerCuentaParcial(); CE.clase = b.dataset.arg; CE.tipo = TIPOS[CE.clase][0][0]; CE.saldoInicial = e; $$("#ce-clase .chip").forEach((x) => x.classList.toggle("on", x === b)); pintarCuenta(); },
-  "ce-tipo": (b) => { if (!CE) return; CE.saldoInicial = leerCuentaParcial(); CE.tipo = b.dataset.arg; pintarCuenta(); },
+  "ce-clase": (b) => { if (!CE || b.disabled) return; const e = leerCuentaParcial(); CE.clase = b.dataset.arg; CE.tipo = TIPOS[CE.clase][0][0]; CE.saldoInicial = CE.clase === "debo" ? -Math.abs(e) : Math.abs(e); CE.via = null; $$("#ce-clase .chip").forEach((x) => x.classList.toggle("on", x === b)); pintarCuenta(); },
+  "ce-tipo": (b) => { if (!CE) return; CE.saldoInicial = leerCuentaParcial(); CE.tipo = b.dataset.arg; if (!prestamoNuevo()) CE.via = null; pintarCuenta(); },
+  // HAL-017: de qué cuenta salió la plata del préstamo (o a cuál entró), o «ya me debía de antes»
+  "ce-via": (b) => { if (!CE) return; CE.saldoInicial = leerCuentaParcial(); CE.via = b.dataset.arg; pintarCuenta(); },
+  "prestar-mas": (b) => { const c = cuenta(b.dataset.arg); if (!c) return; const desde = cuenta(DB.aj.ultimaCuenta) && cuenta(DB.aj.ultimaCuenta).clase === "tengo" ? DB.aj.ultimaCuenta : (activas("tengo")[0] || {}).id; abrirRegistro({ modo: "traslado", desde, hacia: c.id, nota: "Préstamo a " + c.nombre }); },
   "ce-guardar": () => guardarCuenta(),
   "ce-borrar": () => borrarCuenta(),
   fijo: (b) => abrirFijo(b.dataset.arg || null),
@@ -1931,7 +2043,9 @@ const ACT = {
   "tour-fin": () => terminarRecorrido(),
   actualizar: () => location.reload(),
 };
-function leerCuentaParcial() { const i = $("#ce-saldo"); const s = i ? parseMonto(i.value || "0") : 0; const v = Number.isFinite(s) ? s : 0; const n = $("#ce-nombre"); if (n) CE.nombre = n.value; return CE.clase === "debo" ? -v : v; }
+// Lo escrito en el formulario de cuenta antes de repintarlo (al cambiar clase, tipo o de dónde salió): el nombre, la fecha
+// y el saldo, que devuelve con su signo.
+function leerCuentaParcial() { const i = $("#ce-saldo"); const s = i ? parseMonto(i.value || "0") : 0; const v = Number.isFinite(s) ? s : 0; const n = $("#ce-nombre"); if (n) CE.nombre = n.value; const f = $("#ce-fecha"); if (f && esFecha(f.value)) CE.fechaInicial = f.value; return CE.clase === "debo" ? -v : v; }
 
 /* ---------- Arranque ---------- */
 function registrarSW() {
@@ -1958,6 +2072,8 @@ function iniciar() {
     else if (t.id === "mv-tipo") { UI.filtroTipo = t.value; UI.abiertos = {}; pintarListaMovs(); }
     else if (t.id === "aj-ocultar") { DB.aj.ocultar = t.checked; guardarDB("aj"); render(); }
     else if (t.id === "g-cat-sel") { const k = t.value.indexOf(":"); UI.anioCat = { tipo: t.value.slice(0, k), cat: t.value.slice(k + 1) }; pintarAnio(); }
+    // otra fecha en el registro: los meses de «Es el pago de» se mueven con ella; el elegido queda si sigue a la vista
+    else if (t.id === "rg-fecha" && F) { F.fecha = t.value; if (F.periodo && (!esFecha(F.fecha) || Math.abs(difMeses(ymDe(F.fecha), F.periodo)) > 1)) F.periodo = null; pintarCampos(); }
     else if (t.dataset && t.dataset.cargar) leerArchivo(t);
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#tour").hidden) terminarRecorrido(); else if (!$("#sheet").hidden) cerrarSheet(); } if (e.key === "Enter" && e.target && e.target.id === "rg-valor") { e.preventDefault(); e.target.blur(); } });
