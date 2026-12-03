@@ -149,7 +149,7 @@ details.sec[open]>summary .chev{transform:rotate(180deg)}
 .cat-f small{display:block}
 .barra.pasada i{background:var(--neg)}
 .barra.cerca i{background:var(--warn)}
-/* Tu año (Fase 3, etapa 3): gráficas SVG. Series validadas con el skill dataviz contra la tarjeta de cada tema */
+/* Gráficas SVG (Fase 3, etapa 3; hoy en Tu tablero). Series --s1…--s3 validadas con el skill dataviz contra la tarjeta de cada tema */
 .g-titulo{margin:22px 2px 10px}
 .g-ley{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mu);margin-bottom:2px}
 .g-ley span{display:inline-flex;align-items:center;gap:6px}
@@ -181,8 +181,38 @@ details.sec[open]>summary .chev{transform:rotate(180deg)}
 .g-tabla th{color:var(--mu);font-weight:600}
 .g-tabla th:first-child,.g-tabla td:first-child{text-align:left}
 .g-tabla tr.sel td{font-weight:700;background:var(--sf2)}
+.g-tabla tr.tot td{font-weight:700}
 .g-tabla .m{font-weight:inherit}
 .g-tabla p{margin:6px 0 0}
+/* Tu tablero (ajustes del uso real, etapa 3): los colores de la hoja (los de tu Excel) en el tema claro y sus pasos para el
+   oscuro, validados con el skill dataviz (bitácora del 2026-12-03). --c0…--c15 siguen a la categoría; --e1…--e4, a los
+   cuatro egresos; --c-ot, «Otras categorías». */
+:root{--c0:#187eab;--c1:#ee7637;--c2:#287730;--c3:#119fd6;--c4:#b13da3;--c5:#51aa32;--c6:#1186ae;--c7:#d7855a;--c8:#3c8048;--c9:#42aad1;--c10:#af5ea5;--c11:#916f10;--c12:#7f68c3;--c13:#c36d20;--c14:#3071b4;--c15:#a84c74;--c-ot:#80868f;--e1:#df8609;--e2:#3d85c6;--e3:#d96060;--e4:#9784cf}
+[data-tema=claro]{--c0:#156082;--c1:#e97132;--c2:#196b24;--c3:#0f9ed5;--c4:#a02b93;--c5:#4ea72e;--c6:#5b90a8;--c7:#f09c70;--c8:#5e9766;--c9:#57bbe2;--c10:#bd6bb3;--c11:#7f6000;--c12:#674ea7;--c13:#b45f06;--c14:#0b5394;--c15:#741b47;--c-ot:#b7b7b7;--e1:#ff9900;--e2:#3d85c6;--e3:#e06666;--e4:#8e7cc3}
+.tb-intro{margin:-4px 2px 12px}
+.tb-tar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:4px}
+.tb-tar .mini{min-height:84px}
+.tb-tar .mini .m{font-size:22px}
+/* en el celular, cada tarjeta es una fila: el total del año no cabe entero en media pantalla y se partía el «$» de la cifra */
+@media (max-width:539px){.tb-tar{grid-template-columns:1fr;gap:8px}.tb-tar .mini{min-height:0;flex-direction:row;align-items:center;gap:12px;padding:10px 14px}.tb-tar .mini small{flex:1;min-width:0}.tb-tar .mini .m{font-size:21px;white-space:nowrap;text-align:right}}
+.tb-nota{margin:8px 2px 14px}
+.g-svg.dona{min-height:208px}
+.g-centro{font-size:13px;fill:var(--mu)}
+.g-centro.v{font-size:17px;font-weight:700;fill:var(--tx);font-variant-numeric:tabular-nums}
+.tb-ley{margin-top:8px}
+.tb-p{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 6px;border-top:1px solid var(--ln);text-align:left;border-radius:10px}
+.tb-ley>.tb-p:first-child{border-top:0}
+.tb-p.sel{background:var(--sf2)}
+button.tb-p:active{background:var(--sf2)}
+.tb-p>i{width:12px;height:12px;border-radius:3px;flex:none}
+.tb-p .der{gap:2px}
+.tb-f{padding:10px 0 8px;border-top:1px solid var(--ln)}
+.tb-f:first-of-type{border-top:0}
+.tb-f .cf-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.tb-f .barra{display:block;margin:6px 0 2px;height:6px}
+.tb-f small{display:block}
+.barra.deuda i{background:var(--neg)}
+#b-tablero,#m-tablero{margin-bottom:12px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
 .tabs-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;height:68px}
 .nb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:64px;color:var(--mu);font-family:"Barlow Condensed",Barlow,sans-serif;font-size:13px;font-weight:600;letter-spacing:.2px}
@@ -251,6 +281,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);
   <section class="tab" id="t-deudas" hidden></section>
   <section class="tab" id="t-ajustes" hidden></section>
   <section class="tab" id="t-mes" hidden></section>
+  <section class="tab" id="t-tablero" hidden></section>
 </main>
 <nav class="tabs" aria-label="Secciones"><div class="tabs-in">
   <button class="nb" data-act="ir" data-arg="inicio"></button>
@@ -735,23 +766,10 @@ function porCategoria(ym, tipo) {
 function gastosPorCategoria(ym) { return porCategoria(ym, "gasto"); }
 function ingresosPorCategoria(ym) { return porCategoria(ym, "ingreso"); }
 
-/* ---------- Tu año: los datos de las gráficas (Fase 3, etapa 3, 2026-11-23) ---------- */
-// Los meses de las gráficas: los 12 que terminan en «hasta», sin los de antes del primer movimiento.
-function mesesAnio(hasta) {
-  let primero = null;
-  for (const m of DB.movs) if (!m.borrado && (!primero || m.fecha < primero)) primero = m.fecha;
-  const out = [];
-  if (!primero) return out;
-  for (let k = 11; k >= 0; k--) { const ym = sumarMes(hasta, -k); if (ym >= ymDe(primero)) out.push(ym); }
-  return out;
-}
-// Entró y salió de tus cuentas, mes a mes: balanceMes de cada mes.
-function flujoAnio(hasta) { return mesesAnio(hasta).map((ym) => { const b = balanceMes(ym); return { ym, entro: b.entro.total, salio: b.salio.total, balance: b.balance, apertura: b.aparte.apertura }; }); }
-// Una categoría de gastos o de ingresos, mes a mes: lo mismo que «En qué gastaste» de cada mes.
-function tendenciaCat(tipo, cat, hasta) { return mesesAnio(hasta).map((ym) => { const x = porCategoria(ym, tipo).lista.find((y) => y.cat === cat); return { ym, valor: x ? x.valor : 0, n: x ? x.n : 0 }; }); }
-// Tu patrimonio al cierre de cada mes: lo que tienes + lo que te deben − lo que debes (el mes en curso, con lo
-// registrado hasta ahora). Las deudas tienen saldo negativo: «debo» se muestra en positivo.
-function patrimonioAnio(hasta) { return mesesAnio(hasta).map((ym) => { const t = totales(saldos(finDeMes(ym))); return { ym, tengo: t.tengo, meDeben: t.meDeben, debo: -t.debo, valor: t.tengo + t.meDeben + t.debo }; }); }
+/* ---------- Las gráficas de tu tablero (Fase 3, etapa 3, 2026-11-23; ajustes del uso real, etapa 3, 2026-12-03) ---------- */
+// Lo que no viene de tableroAnio. Tu patrimonio al cierre de cada mes: lo que tienes + lo que te deben − lo que debes (el
+// mes en curso, con lo registrado hasta ahora). Las deudas tienen saldo negativo: «debo» se muestra en positivo.
+function patrimonioMeses(meses) { return meses.map((ym) => { const t = totales(saldos(finDeMes(ym))); return { ym, tengo: t.tengo, meDeben: t.meDeben, debo: -t.debo, valor: t.tengo + t.meDeben + t.debo }; }); }
 // El mes del primer cuadre de una deuda con el banco: trae la puesta al día de los intereses de antes (nota de la
 // tendencia de «Intereses y comisiones», decidida con el cliente el 2026-11-23).
 function mesPrimerCuadre() {
@@ -789,6 +807,80 @@ function ponerPresupuesto(cat, monto) {
   else if (i >= 0) DB.presupuestos.splice(i, 1);
   guardarDB("presupuestos");
   return antes;
+}
+
+/* ---------- Tu tablero: el DASHBOARD del Excel del cliente (ajustes del uso real, etapa 2, 2026-12-03) ---------- */
+// Los números del tablero de un año, para la pestaña «Tablero» de la hoja (etapa 2) y para la app (etapa 3): una sola
+// lógica, así las dos dan lo mismo (regla R18). Nada se calcula aparte: cada mes es balanceMes (la apertura de enero
+// sigue fuera), las categorías son «En qué gastaste» (porCategoria), lo pagado de un gasto fijo cuenta en su mes de pago
+// (mesDePago, como en Pagos del mes) y las deudas salen de los saldos al cierre del año.
+// Las 5 tarjetas del Excel: ingresos (todo lo que entró a tus cuentas, con préstamos recibidos y lo que te devolvieron,
+// como lo contaba el Excel), gastos, gastos fijos, pago de deudas y balance real. Lo que prestaste va aparte, y el
+// balance real lo descuenta: es el mismo balance de «Tu mes».
+// «filtros»: { mes: "AAAA-MM" o el número del mes, gasto, ingreso }. Lo que no sirve se cambia por el valor de siempre:
+// el último mes del año (el de hoy, en el año en curso) y la categoría con más plata en el año.
+const OTRAS_CATS = "Otras categorías", ING_PRESTAMOS = "Préstamos recibidos", ING_DEVUELTOS = "Te devolvieron";
+const TABLERO_MAX = 8; // gráficas de partes: más de 8 se juntan en «Otras categorías» (ver la bitácora del 2026-12-03)
+function aniosConDatos() {
+  const h = Number(hoy().slice(0, 4));
+  let p = h;
+  for (const m of DB.movs) if (!m.borrado) p = Math.min(p, Number(m.fecha.slice(0, 4)));
+  const out = [];
+  for (let y = p; y <= h; y++) out.push(y);
+  return out;
+}
+function tableroAnio(anio, filtros) {
+  filtros = filtros || {};
+  const hym = ymDe(hoy()), anios = aniosConDatos();
+  anio = anios.includes(Number(anio)) ? Number(anio) : anios[anios.length - 1];
+  const meses = [];
+  for (let k = 1; k <= 12; k++) { const ym = anio + "-" + String(k).padStart(2, "0"); if (ym <= hym) meses.push(ym); }
+  const B = {}, PG = {}, PI = {};
+  for (const ym of meses) { B[ym] = balanceMes(ym); PG[ym] = porCategoria(ym, "gasto"); PI[ym] = porCategoria(ym, "ingreso"); }
+  // mes a mes y las tarjetas
+  const porMes = meses.map((ym) => { const b = B[ym]; return { ym, ingresos: b.entro.total, egresos: b.salio.total, gastos: b.salio.gastos, fijos: b.salio.fijos, deudas: b.salio.abonos, prestaste: b.salio.prestaste, balance: b.balance }; });
+  const tot = { ingresos: 0, egresos: 0, gastos: 0, fijos: 0, deudas: 0, prestaste: 0, balance: 0 };
+  for (const x of porMes) for (const k of Object.keys(tot)) tot[k] += x[k];
+  const egresos = [{ concepto: "Gastos", valor: tot.gastos }, { concepto: "Gastos fijos", valor: tot.fijos }, { concepto: "Pago de deudas", valor: tot.deudas }, { concepto: "Prestaste", valor: tot.prestaste }];
+  // deudas activas al cierre del año (en el año en curso, hoy: no hay movimientos con fecha futura)
+  const S = saldos(anio + "-12-31");
+  const deudas = DB.cuentas.filter((c) => c.clase === "debo" && S[c.id] < 0).map((c) => ({ id: c.id, nombre: c.nombre, debes: -S[c.id] })).sort((a, b) => b.debes - a.debes || a.nombre.localeCompare(b.nombre));
+  // gastos fijos: lo pagado en el año por mes de pago, contra el monto × 12. Uno inactivo sale solo si tuvo pagos ese año.
+  const pagadoF = new Map();
+  for (const m of vivos()) if (m.fijo && mesDePago(m).slice(0, 4) === String(anio)) pagadoF.set(m.fijo, (pagadoF.get(m.fijo) || 0) + m.valor);
+  const fijos = DB.fijos.slice().sort((a, b) => a.orden - b.orden).filter((f) => f.activo || pagadoF.get(f.id) > 0).map((f) => ({ id: f.id, nombre: f.nombre, activo: f.activo, compromiso: f.monto * 12, pagado: pagadoF.get(f.id) || 0 }));
+  // categorías del año, para los filtros por omisión y la estructura de ingresos
+  const totCat = (P) => { const t = new Map(); for (const ym of meses) for (const x of P[ym].lista) t.set(x.cat, (t.get(x.cat) || 0) + x.valor); return t; };
+  const tG = totCat(PG), tI = totCat(PI);
+  const mayor = (t, lista) => { let best = null; for (const [cat, v] of t) if (!best || v > best[1] || (v === best[1] && cat.localeCompare(best[0]) < 0)) best = [cat, v]; return best ? best[0] : lista[0] || null; };
+  const gasto = DB.cats.gasto.includes(filtros.gasto) ? filtros.gasto : mayor(tG, DB.cats.gasto);
+  const ingreso = DB.cats.ingreso.includes(filtros.ingreso) ? filtros.ingreso : mayor(tI, DB.cats.ingreso);
+  const mm = String(filtros.mes == null ? "" : filtros.mes).trim().slice(-2).padStart(2, "0"), ymF = anio + "-" + mm;
+  const mes = meses.includes(ymF) ? ymF : meses[meses.length - 1];
+  const valorCat = (P, ym, cat) => { const x = P[ym].lista.find((y) => y.cat === cat); return x ? x.valor : 0; };
+  const tendenciaGasto = meses.map((ym) => ({ ym, valor: valorCat(PG, ym, gasto) }));
+  const tendenciaIngreso = meses.map((ym) => ({ ym, valor: valorCat(PI, ym, ingreso) }));
+  // composición de los gastos del mes analizado: «En qué gastaste» de ese mes; la gráfica junta lo que pase de 8
+  const lista = PG[mes].lista.map((x) => ({ cat: x.cat, valor: x.valor, n: x.n }));
+  const grafica = lista.length > TABLERO_MAX ? lista.slice(0, TABLERO_MAX - 1).concat([{ cat: OTRAS_CATS, valor: lista.slice(TABLERO_MAX - 1).reduce((a, x) => a + x.valor, 0), n: lista.slice(TABLERO_MAX - 1).reduce((a, x) => a + x.n, 0), otras: lista.slice(TABLERO_MAX - 1).map((x) => x.cat) }]) : lista;
+  // estructura de ingresos: una serie por categoría con plata en el año (en el orden de tus categorías), más los préstamos
+  // recibidos y lo que te devolvieron (no son categorías: son traslados). Más de 8: las más chicas van en «Otras».
+  const ents = DB.cats.ingreso.slice();
+  for (const cat of tI.keys()) if (!ents.includes(cat)) ents.push(cat);
+  let series = ents.filter((cat) => tI.get(cat) > 0).map((cat) => ({ nombre: cat, valores: meses.map((ym) => valorCat(PI, ym, cat)) }));
+  for (const [nombre, k] of [[ING_PRESTAMOS, "prestamos"], [ING_DEVUELTOS, "devueltos"]]) { const v = meses.map((ym) => B[ym].entro[k]); if (v.some((x) => x > 0)) series.push({ nombre, valores: v }); }
+  for (const s of series) s.total = s.valores.reduce((a, x) => a + x, 0);
+  if (series.length > TABLERO_MAX) {
+    const quedan = new Set(series.slice().sort((a, b) => b.total - a.total).slice(0, TABLERO_MAX - 1));
+    const resto = series.filter((s) => !quedan.has(s));
+    series = series.filter((s) => quedan.has(s)).concat([{ nombre: OTRAS_CATS, valores: meses.map((_, i) => resto.reduce((a, s) => a + s.valores[i], 0)), total: resto.reduce((a, s) => a + s.total, 0), otras: resto.map((s) => s.nombre) }]);
+  }
+  return {
+    anio, anios, meses, filtros: { mes, gasto, ingreso },
+    opciones: { anios, meses, gastos: DB.cats.gasto.slice(), ingresos: DB.cats.ingreso.slice() },
+    porMes, totales: tot, egresos, deudas, fijos, tendenciaGasto, tendenciaIngreso,
+    composicion: { ym: mes, lista, grafica, total: PG[mes].total }, estructura: series,
+  };
 }
 
 /* ---------- Respaldo ---------- */
@@ -936,12 +1028,15 @@ const ICON = (() => {
     der: s(p("M9 18l6-6-6-6")),
     estrella: s(p("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z")),
     fijo: s('<rect x="3" y="5" width="18" height="16" rx="2"/>' + p("M3 10h18M8 3v4M16 3v4")),
+    tablero: s(p("M3 20h18M6 16v-5M11 16V5M16 16v-8M21 16v-3")),
   };
 })();
 const LOGO = '<svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#121417"/><rect x="20" y="25" width="60" height="55" rx="10" fill="#3DDC84"/><rect x="26" y="40" width="48" height="34" rx="5" fill="#121417"/><rect x="32" y="17" width="7" height="16" rx="3.5" fill="#E9FBF1"/><rect x="61" y="17" width="7" height="16" rx="3.5" fill="#E9FBF1"/><path d="M36 57L46 66L65 47" fill="none" stroke="#3DDC84" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const NOMBRE_TAB = { inicio: "Inicio", movs: "Movimientos", pagos: "Pagos", deudas: "Deudas", ajustes: "Ajustes", mes: "Tu mes" };
+const NOMBRE_TAB = { inicio: "Inicio", movs: "Movimientos", pagos: "Pagos", deudas: "Deudas", ajustes: "Ajustes", mes: "Tu mes", tablero: "Tu tablero" };
 let TAB = "inicio";
-const UI = { filtroCuenta: "", filtroTipo: "", buscar: "", mesPagos: null, mesResumen: null, abiertos: {}, verTodasCats: false, anioSel: null, anioVisto: null, anioCat: null };
+// «tb»: Tu tablero. anio, mes (el analizado), gasto e ingreso son sus filtros (null = automático, como en la hoja); sel, el
+// mes elegido en las gráficas por mes; egr y comp, la parte elegida de cada dona (por su nombre).
+const UI = { filtroCuenta: "", filtroTipo: "", buscar: "", mesPagos: null, mesResumen: null, abiertos: {}, verTodasCats: false, tb: { anio: null, mes: null, gasto: null, ingreso: null, sel: null, egr: null, comp: null } };
 let F = null; // formulario de registro abierto
 
 const $ = (s, r) => (r || document).querySelector(s);
@@ -1022,6 +1117,7 @@ function renderInicio() {
   h += '<div class="dos" id="c-debo"><button class="mini" data-act="ir" data-arg="deudas"><small>Debes</small>' + mon(-T.debo, T.debo < 0 ? "neg" : "") + "<small>" + (nDeudas === 1 ? "en 1 deuda" : "en " + nDeudas + " deudas") + '</small></button><button class="mini" data-act="ir" data-arg="deudas" data-ancla="cobrar"><small>Te deben</small>' + mon(T.meDeben) + "<small>" + (nCobrar ? (nCobrar === 1 ? "1 persona" : nCobrar + " personas") : "Nadie por ahora") + "</small></button></div>";
   const ym = ymDe(hoy()), bm = balanceMes(ym);
   h += '<button class="card mes-card" id="c-mes" data-act="ver-mes" data-arg="' + ym + '"><h3><span>Tu mes · ' + cap(MESES[Number(ym.slice(5)) - 1]) + "</span>" + ICON.chev + "</h3>" + linea("Entró", bm.entro.total) + linea("Salió", bm.salio.total) + lineaBalance("Balance", bm.balance) + "</button>";
+  h += botonTablero("b-tablero", ym);
   h += '<div class="card" id="c-prox"><h3>Próximos 7 días</h3>' + (prox.length ? '<div class="lista">' + prox.map((o) => filaObligacion(o, true)).join("") + "</div>" : '<p class="mu">Nada vence en los próximos 7 días.</p>') + '<button class="enlace" data-act="ir" data-arg="pagos">Ver todos los pagos del mes</button></div>';
   h += '<button class="bt full sec" id="b-cuadrar" data-act="cuadrar">' + ICON.ajuste + "Cuadrar con el banco</button>";
   el.innerHTML = h;
@@ -1133,7 +1229,7 @@ function lineaBalance(txt, valor) { return '<div class="lin tot"><span>' + txt +
 function renderMes() {
   const el = $("#t-mes"), hym = ymDe(hoy()), ym = UI.mesResumen || hym, b = balanceMes(ym);
   let h = '<div class="mesnav"><button class="ib" data-act="mes-resumen" data-arg="-1" aria-label="Mes anterior">' + ICON.izq + "</button><h1>" + nombreMes(ym) + '</h1><button class="ib" data-act="mes-resumen" data-arg="1" aria-label="Mes siguiente"' + (ym >= hym ? " disabled" : "") + ">" + ICON.der + "</button></div>";
-  if (!b.n) { el.innerHTML = h + '<div class="vacio"><p>No hay movimientos en ' + nombreMes(ym).toLowerCase() + ".</p>" + (ym !== hym ? '<button class="bt ghost" data-act="ver-mes" data-arg="' + hym + '">Ir a este mes</button>' : '<button class="bt" data-act="registrar">Registrar un movimiento</button>') + "</div>" + seccionAnio(ym); pintarAnio(); return; }
+  if (!b.n) { el.innerHTML = h + '<div class="vacio"><p>No hay movimientos en ' + nombreMes(ym).toLowerCase() + ".</p>" + (ym !== hym ? '<button class="bt ghost" data-act="ver-mes" data-arg="' + hym + '">Ir a este mes</button>' : '<button class="bt" data-act="registrar">Registrar un movimiento</button>') + "</div>" + (vivos().length ? botonTablero("m-tablero", ym) : ""); return; }
   const ant = sumarMes(ym, -1), bp = balanceMes(ant), cls = b.balance < 0 ? "neg" : b.balance > 0 ? "pos" : "";
   h += '<div class="card hero" id="m-balance"><small>Balance real del mes</small><span class="total"><span class="m ' + cls + '">' + fmt(b.balance, true) + "</span></span><small>Entró " + sinCorte(fmt(b.entro.total)) + " y salió " + sinCorte(fmt(b.salio.total)) + " de tus cuentas." + (bp.n ? " En " + MESES[Number(ant.slice(5)) - 1] + " fue " + sinCorte(fmt(bp.balance, true)) + "." : "") + "</small></div>";
   const L = (pares) => pares.filter((p) => p[1]).map((p) => linea(p[0], p[1], p[2])).join("");
@@ -1158,71 +1254,24 @@ function renderMes() {
     const max = g.lista[0].valor;
     h += '<div class="card" id="m-cats"><h3>En qué gastaste · ' + sinCorte(fmt(g.total)) + "</h3>" + g.lista.map((x) => { const t = tope.get(x.cat); return '<button class="cat-f" data-act="ver-cat" data-arg="' + esc(x.cat) + '" data-ym="' + ym + '"><span class="cf-top"><b>' + esc(x.cat) + "</b>" + mon(x.valor, t && t.pasado ? "neg" : "") + '</span><span class="barra' + (t && t.pasado ? " pasada" : "") + '"><i style="width:' + Math.max(2, Math.round((x.valor / max) * 100)) + '%"></i></span><small>' + Math.round((x.valor / g.total) * 100) + " % · " + x.n + (x.n === 1 ? " gasto" : " gastos") + (t ? " · tope " + sinCorte(fmt(t.monto)) : "") + "</small></button>"; }).join("") + '<p class="mu" style="margin:8px 0 0">Incluye lo que pagaste con tarjeta. Toca una categoría para ver sus gastos.</p></div>';
   }
-  el.innerHTML = h + seccionAnio(ym);
-  pintarAnio();
+  el.innerHTML = h + botonTablero("m-tablero", ym);
 }
+// «Ver tu tablero» (etapa 3 de los ajustes): en Inicio, debajo de «Tu mes», y al final de «Tu mes». Abre el año de ese mes
+// con ese mes elegido en las gráficas.
+function botonTablero(id, ym) { return '<button class="bt full sec" id="' + id + '" data-act="ver-tablero" data-arg="' + ym + '">' + ICON.tablero + "Ver tu tablero " + ym.slice(0, 4) + "</button>"; }
 
-/* ---------- Tu año (Fase 3, etapa 3): gráficas SVG sin dependencias ---------- */
-// Tres gráficas de los últimos 12 meses al final de «Tu mes». Se dibujan al ancho real de su tarjeta (el texto no se
-// estira) y cada una se toca como un solo control grande: el toque (o el ratón, o las flechas del teclado) elige el
-// mes más cercano, y su valor sale debajo de la gráfica y en «Ver como tabla», que tiene todos los valores (la
-// gráfica nunca es la única forma de leerlos). Colores de la paleta validada con el skill dataviz (bitácora del
-// 2026-11-23): entró azul y salió naranja; una categoría de gastos, naranja, y una de ingresos, azul; el patrimonio,
-// violeta. Con los montos ocultos, los ejes no llevan cifras.
+/* ---------- Gráficas SVG sin dependencias (Fase 3, etapa 3; ajustes del uso real, etapa 3) ---------- */
+// Se dibujan al ancho real de su tarjeta (el texto no se estira) y cada una se toca como un solo control grande: el toque
+// (o el ratón, o las flechas del teclado) elige el mes más cercano, o la parte de una dona, y su valor sale debajo. La
+// gráfica nunca es la única forma de leer un valor: lectura, leyenda con montos o «Ver como tabla». Con los montos
+// ocultos, los ejes y el centro de las donas no llevan cifras. Marcas del skill dataviz: barras delgadas con la punta
+// redondeada y la base recta, líneas de 2 px, y 2 px del color de la tarjeta entre partes que se tocan.
 const MES3 = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const mes3 = (ym) => MES3[Number(ym.slice(5)) - 1], mesLargo = (ym) => cap(MESES[Number(ym.slice(5)) - 1]);
-function catAnio(ym) {
-  const c = UI.anioCat;
-  if (c && (DB.cats[c.tipo] || []).includes(c.cat)) return c;
-  const top = gastosPorCategoria(ym).lista[0] || gastosPorCategoria(ymDe(hoy())).lista[0];
-  return { tipo: "gasto", cat: top ? top.cat : DB.cats.gasto[0] };
-}
-function seccionAnio(ym) {
-  const meses = mesesAnio(ymDe(hoy()));
-  if (!meses.length) return "";
-  if (UI.anioVisto !== ym) { UI.anioVisto = ym; UI.anioSel = ym; } // al cambiar de mes arriba, la gráfica lo sigue
-  if (!meses.includes(UI.anioSel)) UI.anioSel = meses[meses.length - 1];
-  const cat = (UI.anioCat = catAnio(ym)), op = (tipo) => DB.cats[tipo].map((x) => '<option value="' + tipo + ":" + esc(x) + '"' + (cat.tipo === tipo && cat.cat === x ? " selected" : "") + ">" + esc(x) + "</option>").join("");
-  const tarjeta = (id, titulo, arriba) => '<div class="card g-card" id="g-' + id + '"><h3>' + titulo + "</h3>" + arriba + '<div class="graf"><div class="g-svg" id="g-' + id + '-svg"></div><button class="g-hit" data-act="anio-toque" data-g="' + id + '"></button></div><div class="g-lect" id="g-' + id + '-lect"></div><details class="g-tabla"><summary>Ver como tabla</summary><div class="g-tabla-in" id="g-' + id + '-tabla"></div></details></div>';
-  const ley = (pares) => '<div class="g-ley">' + pares.map((p) => '<span><i style="background:var(--' + p[0] + ')"></i>' + p[1] + "</span>").join("") + "</div>";
-  return '<h2 class="g-titulo" id="m-anio">Tu año</h2>' +
-    tarjeta("flujo", "Entró y salió de tus cuentas", ley([["s1", "Entró"], ["s2", "Salió"]])) +
-    tarjeta("cat", "Una categoría, mes a mes", '<select class="in g-sel" id="g-cat-sel" aria-label="Categoría de la gráfica"><optgroup label="Gastos">' + op("gasto") + '</optgroup><optgroup label="Ingresos">' + op("ingreso") + "</optgroup></select>") +
-    tarjeta("patri", "Tu patrimonio", '<p class="mu g-sub">Lo que tienes y te deben, menos lo que debes, al cierre de cada mes.</p>');
-}
-// Dibuja las tres gráficas, sus lecturas y sus tablas con el mes elegido (UI.anioSel). Lo llaman renderMes, el toque,
-// el cambio de categoría y el cambio de tamaño de la ventana; el botón de cada gráfica no se rehace (conserva el foco).
-function pintarAnio() {
-  const caja = $("#g-flujo-svg");
-  if (!caja) return;
-  const hym = ymDe(hoy()), meses = mesesAnio(hym), i = Math.max(0, meses.indexOf(UI.anioSel)), sel = meses[i], cat = catAnio(UI.anioVisto || hym);
-  const tT = (c, s) => '<span class="m">' + fmt(c, s).replace(/\$\s?/, "") + "</span>", fila = (ym, celdas) => "<tr" + (ym === sel ? ' class="sel"' : "") + "><td>" + mes3(ym) + "</td>" + celdas.map((c) => "<td>" + c + "</td>").join("") + "</tr>";
-  const tabla = (cab, filas) => "<table><thead><tr><th>Mes</th>" + cab.map((c) => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + filas.join("") + "</tbody></table><p class=\"mu\">En pesos.</p>";
-  const hit = (id, nombre) => { const b = $('.g-hit[data-g="' + id + '"]'); if (b) b.setAttribute("aria-label", nombre + ": " + nombreMes(sel) + ". Toca la gráfica o usa las flechas para elegir otro mes."); };
-  // 1 · Entró y salió
-  const fl = flujoAnio(hym), f = fl[i];
-  caja.innerHTML = svgBarras(caja.clientWidth, meses, [{ col: "s1", v: fl.map((x) => x.entro) }, { col: "s2", v: fl.map((x) => x.salio) }], i, "Entró y salió de tus cuentas por mes");
-  $("#g-flujo-lect").innerHTML = "<b>" + nombreMes(sel) + "</b><span>Entró " + mon(f.entro) + " · salió " + mon(f.salio) + " · balance " + '<span class="m' + (f.balance < 0 ? " neg" : f.balance > 0 ? " pos" : "") + '">' + fmt(f.balance, true) + "</span>" + (f.apertura ? ". Sin las deudas que ya traías al empezar (" + mon(f.apertura) + ")" : "") + '</span><button class="bt ghost sm" data-act="ver-mes" data-arg="' + sel + '">Ver el resumen de ' + mesLargo(sel).toLowerCase() + "</button>"; // siempre está: al pasar el ratón no mueve lo de abajo
-  $("#g-flujo-tabla").innerHTML = tabla(["Entró", "Salió", "Balance"], fl.map((x) => fila(x.ym, [tT(x.entro), tT(x.salio), tT(x.balance, true)])));
-  hit("flujo", "Entró y salió");
-  // 2 · Una categoría
-  const tc = tendenciaCat(cat.tipo, cat.cat, hym), t = tc[i], prom = Math.round(tc.reduce((a, x) => a + x.valor, 0) / tc.length), cajaC = $("#g-cat-svg");
-  cajaC.innerHTML = svgBarras(cajaC.clientWidth, meses, [{ col: cat.tipo === "gasto" ? "s2" : "s1", v: tc.map((x) => x.valor) }], i, cat.cat + " por mes");
-  const pc = mesPrimerCuadre();
-  $("#g-cat-lect").innerHTML = "<b>" + nombreMes(sel) + "</b><span>" + mon(t.valor) + " en " + esc(cat.cat) + (t.n ? " · " + t.n + (cat.tipo === "gasto" ? (t.n === 1 ? " gasto" : " gastos") : t.n === 1 ? " ingreso" : " ingresos") : "") + " · promedio de " + tc.length + (tc.length === 1 ? " mes " : " meses ") + mon(prom) + "</span>" +
-    (cat.tipo === "gasto" && cat.cat === CAT_INTERES ? '<small class="g-nota">Los intereses salen cuando cuadras tus deudas con el banco: el mes del cuadre trae lo acumulado desde el anterior.' + (pc ? " " + mesLargo(pc) + " incluye la puesta al día de los cuadres." : "") + "</small>" : "");
-  $("#g-cat-tabla").innerHTML = tabla([esc(cat.cat)], tc.map((x) => fila(x.ym, [tT(x.valor)])));
-  hit("cat", cat.cat);
-  // 3 · Patrimonio
-  const pa = patrimonioAnio(hym), p = pa[i], cajaP = $("#g-patri-svg");
-  cajaP.innerHTML = svgLinea(cajaP.clientWidth, meses, pa.map((x) => x.valor), i, "Tu patrimonio al cierre de cada mes");
-  $("#g-patri-lect").innerHTML = "<b>" + nombreMes(sel) + (sel === hym ? " (hasta hoy)" : " (cierre)") + "</b><span>" + '<span class="m' + (p.valor < 0 ? " neg" : "") + '">' + fmt(p.valor) + "</span>" + (i ? " · cambió " + '<span class="m">' + fmt(p.valor - pa[i - 1].valor, true) + "</span> desde " + MESES[Number(pa[i - 1].ym.slice(5)) - 1] : "") + "</span><small>Tienes " + mon(p.tengo) + (p.meDeben ? " · te deben " + mon(p.meDeben) : "") + " · debes " + mon(p.debo) + "</small>";
-  $("#g-patri-tabla").innerHTML = tabla(["Patrimonio", "Cambio"], pa.map((x, k) => fila(x.ym, [tT(x.valor), k ? tT(x.valor - pa[k - 1].valor, true) : "—"])));
-  hit("patri", "Tu patrimonio");
-}
 // Geometría común: alto fijo (el eje de los meses va dentro), margen izquierdo para las cifras del eje, una franja por
 // mes y una banda detrás del mes elegido.
 const GRAF = { alto: 184, arriba: 10, base: 150, izq: 46, der: 6 };
+const svgCaja = (W, H, nombre, s) => '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(nombre) + '">' + s + "</svg>";
 function ejeMeses(W, meses, sel) {
   const n = meses.length, franja = (W - GRAF.izq - GRAF.der) / n, corto = franja < 30;
   let s = '<rect class="g-band" x="' + (GRAF.izq + sel * franja + 1).toFixed(1) + '" y="' + (GRAF.arriba - 6) + '" width="' + Math.max(1, franja - 2).toFixed(1) + '" height="' + (GRAF.alto - GRAF.arriba + 2) + '" rx="6"/>';
@@ -1238,8 +1287,12 @@ function ejeValores(W, marcas, y) {
   }
   return s;
 }
-// Barras desde el cero, delgadas (12 px como mucho), con la punta redondeada y la base recta; dos series van juntas
-// con 2 px de aire entre ellas.
+// Una barra de x a x + ancho, de «abajo» hasta «top» (y del SVG), con la punta redondeada (r) y la base recta.
+function barraSvg(fill, x, ancho, abajo, top, r) {
+  const X = (v) => v.toFixed(1);
+  return '<path fill="' + fill + '" d="M' + X(x) + " " + X(abajo) + "V" + X(top + r) + (r ? "Q" + X(x) + " " + X(top) + " " + X(x + r) + " " + X(top) + "H" + X(x + ancho - r) + "Q" + X(x + ancho) + " " + X(top) + " " + X(x + ancho) + " " + X(top + r) : "H" + X(x + ancho)) + "V" + X(abajo) + 'Z"/>';
+}
+// Barras desde el cero, delgadas (12 px como mucho); dos series van juntas con 2 px de aire entre ellas.
 function svgBarras(W, meses, series, sel, nombre) {
   W = Math.max(200, Math.floor(W || 0));
   const max = Math.max(0, ...series.map((s) => Math.max(...s.v))), marcas = max > 0 ? marcasEje(0, max) : [0, 100000], tope = marcas[marcas.length - 1];
@@ -1250,36 +1303,244 @@ function svgBarras(W, meses, series, sel, nombre) {
     const x0 = GRAF.izq + j * em.franja + (em.franja - grupo) / 2;
     series.forEach((se, q) => {
       const v = se.v[j]; if (!(v > 0)) return;
-      const x = x0 + q * (ancho + 2), alto = Math.max(2, GRAF.base - y(v)), top = GRAF.base - alto, r = Math.min(4, ancho / 2, alto);
-      s += '<path fill="var(--' + se.col + ')" d="M' + x.toFixed(1) + " " + GRAF.base + "V" + (top + r).toFixed(1) + "Q" + x.toFixed(1) + " " + top.toFixed(1) + " " + (x + r).toFixed(1) + " " + top.toFixed(1) + "H" + (x + ancho - r).toFixed(1) + "Q" + (x + ancho).toFixed(1) + " " + top.toFixed(1) + " " + (x + ancho).toFixed(1) + " " + (top + r).toFixed(1) + "V" + GRAF.base + 'Z"/>';
+      const alto = Math.max(2, GRAF.base - y(v));
+      s += barraSvg("var(--" + se.col + ")", x0 + q * (ancho + 2), ancho, GRAF.base, GRAF.base - alto, Math.min(4, ancho / 2, alto));
     });
   });
-  return '<svg width="' + W + '" height="' + GRAF.alto + '" viewBox="0 0 ' + W + " " + GRAF.alto + '" role="img" aria-label="' + esc(nombre) + '">' + s + "</svg>";
+  return svgCaja(W, GRAF.alto, nombre, s);
+}
+// Columnas apiladas (la estructura de ingresos): una por mes, de 16 px como mucho, cada parte con 2 px de aire con la de
+// encima; solo la de arriba lleva la punta redondeada. «col» es el color ya hecho (var(--cN)).
+function svgApiladas(W, meses, series, sel, nombre) {
+  W = Math.max(200, Math.floor(W || 0));
+  const tot = meses.map((_, j) => series.reduce((a, s) => a + Math.max(0, s.v[j]), 0)), max = Math.max(0, ...tot);
+  const marcas = max > 0 ? marcasEje(0, max) : [0, 100000], tope = marcas[marcas.length - 1];
+  const y = (v) => GRAF.base - (v / tope) * (GRAF.base - GRAF.arriba), em = ejeMeses(W, meses, sel);
+  const ancho = Math.max(4, Math.min(16, Math.floor(em.franja - 8)));
+  let s = em.s + ejeValores(W, marcas, y);
+  meses.forEach((ym, j) => {
+    const x = GRAF.izq + j * em.franja + (em.franja - ancho) / 2, partes = series.filter((se) => se.v[j] > 0);
+    let acc = 0;
+    partes.forEach((se, q) => {
+      const abajo = y(acc), arriba = q === partes.length - 1;
+      acc += se.v[j];
+      const top = arriba ? Math.min(y(acc), GRAF.base - 2) : y(acc) + 2;
+      if (abajo - top < 0.5) return;
+      s += barraSvg(se.col, x, ancho, abajo, top, arriba ? Math.min(4, ancho / 2, abajo - top) : 0);
+    });
+  });
+  return svgCaja(W, GRAF.alto, nombre, s);
 }
 // Línea de 2 px con un punto en el mes elegido y otro al final (anillo del color de la tarjeta). El eje no tiene que
-// empezar en cero; si el cero queda dentro, su raya es más marcada.
-function svgLinea(W, meses, valores, sel, nombre) {
+// empezar en cero; si el cero queda dentro, su raya es más marcada. «col»: el color de la serie (s1, s2 o s3).
+function svgLinea(W, meses, valores, sel, nombre, col) {
   W = Math.max(200, Math.floor(W || 0));
   const marcas = marcasEje(Math.min(...valores), Math.max(...valores)), lo = marcas[0], hi = marcas[marcas.length - 1];
-  const y = (v) => GRAF.base - ((v - lo) / (hi - lo)) * (GRAF.base - GRAF.arriba), em = ejeMeses(W, meses, sel);
+  const y = (v) => GRAF.base - ((v - lo) / (hi - lo)) * (GRAF.base - GRAF.arriba), em = ejeMeses(W, meses, sel), c = "var(--" + (col || "s3") + ")";
   const pts = valores.map((v, j) => [GRAF.izq + (j + 0.5) * em.franja, y(v)]);
   let s = em.s + ejeValores(W, marcas, y);
-  if (pts.length > 1) s += '<polyline class="g-linea" points="' + pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ") + '"/>';
-  const punto = (j, r) => '<circle class="g-punto" cx="' + pts[j][0].toFixed(1) + '" cy="' + pts[j][1].toFixed(1) + '" r="' + r + '"/>';
+  if (pts.length > 1) s += '<polyline class="g-linea" style="stroke:' + c + '" points="' + pts.map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ") + '"/>';
+  const punto = (j, r) => '<circle class="g-punto" style="fill:' + c + '" cx="' + pts[j][0].toFixed(1) + '" cy="' + pts[j][1].toFixed(1) + '" r="' + r + '"/>';
   if (sel !== pts.length - 1) s += punto(pts.length - 1, 4);
   s += punto(sel, 5);
-  return '<svg width="' + W + '" height="' + GRAF.alto + '" viewBox="0 0 ' + W + " " + GRAF.alto + '" role="img" aria-label="' + esc(nombre) + '">' + s + "</svg>";
+  return svgCaja(W, GRAF.alto, nombre, s);
 }
-// El toque en una gráfica elige el mes más cercano a donde tocaste (un clic de teclado, sin coordenadas, no cambia nada).
-function elegirMesAnio(b, clientX) {
-  const meses = mesesAnio(ymDe(hoy())), r = b.getBoundingClientRect(), franja = (r.width - GRAF.izq - GRAF.der) / meses.length;
-  const j = Math.max(0, Math.min(meses.length - 1, Math.floor((clientX - r.left - GRAF.izq) / franja)));
-  if (meses[j] !== UI.anioSel) { UI.anioSel = meses[j]; pintarAnio(); }
+// Dona de 26 px de grueso, cada parte con 2 px de aire; la elegida sale 4 px hacia afuera. Empieza arriba y va con las
+// agujas del reloj, en el orden de «partes». En el centro, «centro»: [qué es, total] (sin el total si los montos van
+// ocultos). «sel» −1: ninguna elegida.
+const DONA = { alto: 208, R: 92, r: 66 };
+function svgDona(W, partes, sel, nombre, centro) {
+  W = Math.max(200, Math.floor(W || 0));
+  const { alto, R, r } = DONA, cx = W / 2, cy = alto / 2, total = partes.reduce((a, p) => a + Math.max(0, p.v), 0);
+  const pt = (rad, a) => (cx + rad * Math.cos(a)).toFixed(2) + " " + (cy + rad * Math.sin(a)).toFixed(2);
+  const sector = (a0, a1, Ro, col) => { const g = a1 - a0 > Math.PI ? 1 : 0; return '<path fill="' + col + '" d="M' + pt(Ro, a0) + "A" + Ro + " " + Ro + " 0 " + g + " 1 " + pt(Ro, a1) + "L" + pt(r, a1) + "A" + r + " " + r + " 0 " + g + " 0 " + pt(r, a0) + 'Z"/>'; };
+  const anillo = (Ro, col) => '<circle cx="' + cx + '" cy="' + cy + '" r="' + (Ro + r) / 2 + '" fill="none" stroke="' + col + '" stroke-width="' + (Ro - r) + '"/>';
+  const vis = partes.map((p, k) => [p, k]).filter(([p]) => p.v > 0);
+  let s = "";
+  if (!total) s += anillo(R, "var(--sf2)");
+  else if (vis.length === 1) s += anillo(vis[0][1] === sel ? R + 4 : R, vis[0][0].col);
+  else {
+    const aire = 2 / ((R + r) / 2);
+    let a = -Math.PI / 2;
+    for (const [p, k] of vis) {
+      const da = (p.v / total) * 2 * Math.PI, a0 = a + aire / 2;
+      s += sector(a0, Math.max(a0 + 0.004, a + da - aire / 2), k === sel ? R + 4 : R, p.col);
+      a += da;
+    }
+  }
+  if (centro && centro[0]) s += '<text class="g-centro" x="' + cx + '" y="' + (cy + (centro[1] ? -5 : 5)) + '" text-anchor="middle">' + esc(centro[0]) + "</text>";
+  if (centro && centro[1]) s += '<text class="g-centro v" x="' + cx + '" y="' + (cy + 16) + '" text-anchor="middle">' + esc(centro[1]) + "</text>";
+  return svgCaja(W, alto, nombre, s);
 }
-function moverMesAnio(paso) {
-  const meses = mesesAnio(ymDe(hoy())), i = meses.indexOf(UI.anioSel), j = paso === "ini" ? 0 : paso === "fin" ? meses.length - 1 : Math.max(0, Math.min(meses.length - 1, i + paso));
-  if (meses[j] && meses[j] !== UI.anioSel) { UI.anioSel = meses[j]; pintarAnio(); }
+
+/* ---------- Tu tablero (ajustes del uso real, etapa 3, 2026-12-03): el DASHBOARD de tu Excel en la app ---------- */
+// La pestaña «Tablero» de tu hoja con los mismos números (tableroAnio, regla R18), en una columna para el celular: las 6
+// tarjetas y las 8 gráficas en el orden de la hoja, y al final «Tu patrimonio», que tu Excel no tenía. El año va arriba
+// y cada filtro junto a su gráfica. Reemplaza a «Tu año» del final de «Tu mes» (Fase 3, etapa 3). Colores: la paleta
+// --c0…--c15 de la hoja; flujo y tendencias, los de «Tu año» (ingresos azul, egresos y gastos naranja, patrimonio
+// violeta), que se distinguen también con daltonismo (el verde y el rojo de tu Excel no).
+const TB_COLORES = 16; // colores propios de categoría (--c0…--c15): los mismos de la hoja (COLORES_TABLERO.categorias)
+// El color de cada parte, como en la hoja (colorGasto, colorIngreso y coloresSerie de nube/Nucleo.gs; R19 lo compara): el
+// número de su color (--cN) por el lugar de la categoría en tu lista, no por su tamaño, así no cambia con el mes; −1 es
+// el gris de «Otras categorías». En los ingresos, las 9 primeras categorías van con los 9 primeros colores, los préstamos
+// y lo devuelto con el 10.º y el 11.º, y las demás siguen desde el 12.º. Una sin color propio toma uno libre de esa
+// gráfica, nunca el gris.
+function coloresTablero(tipo, nombres) {
+  const cats = DB.cats[tipo] || [];
+  const propio = (n) => {
+    if (n === OTRAS_CATS) return -1;
+    if (tipo === "ingreso" && n === ING_PRESTAMOS) return 9;
+    if (tipo === "ingreso" && n === ING_DEVUELTOS) return 10;
+    const i = cats.indexOf(n), k = i < 0 ? -1 : tipo === "ingreso" && i >= 9 ? i + 2 : i;
+    return k >= 0 && k < TB_COLORES ? k : null;
+  };
+  const c = nombres.map(propio), libres = [];
+  for (let k = 0; k < TB_COLORES; k++) if (!c.includes(k)) libres.push(k);
+  return c.map((k) => (k === null ? (libres.length ? libres.shift() : -1) : k));
 }
+const colorTb = (k) => "var(--" + (k < 0 ? "c-ot" : "c" + k) + ")";
+const porcentaje = (v, tot) => { if (!tot || !v) return "0"; const r = Math.round((v / tot) * 100); return r === 0 ? "< 1" : String(r); };
+const TB_TARJETAS = [["Total ingresos del año", "ingresos"], ["Total gastos del año", "gastos"], ["Total gastos fijos del año", "fijos"], ["Total pago de deudas", "deudas"], ["Prestaste en el año", "prestaste"], ["Balance real", "balance"]];
+let TB = null; // lo pintado ({ t: tableroAnio, patri }), para los toques sin volver a calcular
+function renderTablero() {
+  const el = $("#t-tablero"), u = UI.tb;
+  if (!vivos().length) { TB = null; el.innerHTML = '<h1>Tu tablero</h1><div class="vacio"><p>Aún no hay movimientos. Toca <b>+</b> para registrar el primero.</p></div>'; return; }
+  const t = tableroAnio(u.anio, { mes: u.mes, gasto: u.gasto, ingreso: u.ingreso }), ia = t.anios.indexOf(t.anio), enCurso = t.anio === Number(hoy().slice(0, 4));
+  u.anio = t.anio;
+  if (!t.meses.includes(u.sel)) u.sel = t.filtros.mes;
+  TB = { t, patri: patrimonioMeses(t.meses) };
+  const flecha = (paso, txt, ok) => '<button class="ib" data-act="tb-anio" data-arg="' + paso + '" aria-label="' + txt + '"' + (ok ? "" : " disabled") + ">" + (paso < 0 ? ICON.izq : ICON.der) + "</button>";
+  const opciones = (lista, elegido) => lista.map((x) => '<option value="' + esc(x) + '"' + (x === elegido ? " selected" : "") + ">" + esc(x) + "</option>").join("");
+  const ley = (pares) => '<div class="g-ley">' + pares.map((p) => '<span><i style="background:' + p[0] + '"></i>' + p[1] + "</span>").join("") + "</div>";
+  // una gráfica: lo de arriba (leyenda, filtro o nota), la gráfica con su botón, la lectura, lo de abajo y su tabla
+  const graf = (id, titulo, arriba, o) => '<div class="card g-card" id="tb-' + id + '"><h3>' + titulo + "</h3>" + (arriba || "") + '<div class="graf"><div class="g-svg' + (o.dona ? " dona" : "") + '" id="tb-' + id + '-svg"></div><button class="g-hit" data-act="tb-toque" data-g="' + id + '"' + (o.dona ? ' data-dona="1"' : "") + '></button></div><div class="g-lect" id="tb-' + id + '-lect"></div>' + (o.ley ? '<div class="tb-ley" id="tb-' + id + '-ley"></div>' : "") + (o.tabla ? '<details class="g-tabla"><summary>Ver como tabla</summary><div class="g-tabla-in" id="tb-' + id + '-tabla"></div></details>' : "") + "</div>";
+  const anio = " · " + t.anio;
+  let h = '<div class="mesnav">' + flecha(-1, "Año anterior", ia > 0) + "<h1>Tablero " + t.anio + "</h1>" + flecha(1, "Año siguiente", ia < t.anios.length - 1) + "</div>";
+  h += '<p class="mu tb-intro">El DASHBOARD de tu Excel con los números de Al Día: lo mismo que la pestaña Tablero de tu hoja' + (enCurso ? ", hasta hoy" : "") + ".</p>";
+  h += '<div class="tb-tar" id="tb-tarjetas">' + TB_TARJETAS.map(([tit, k]) => { const v = t.totales[k]; return '<div class="mini"><small>' + tit + "</small>" + (k === "balance" ? '<span class="m' + (v < 0 ? " neg" : v > 0 ? " pos" : "") + '">' + fmt(v, true) + "</span>" : mon(v)) + "</div>"; }).join("") + "</div>";
+  h += '<p class="mu tb-nota">Ingresos: todo lo que entró a tus cuentas, también los préstamos que recibiste y lo que te devolvieron. Balance real = ingresos − gastos − gastos fijos − pago de deudas − lo que prestaste: el mismo de «Tu mes». Las compras con tarjeta cuentan cuando abonas la tarjeta.</p>';
+  // 1 · Flujo de caja y 2 · Distribución de egresos
+  h += graf("flujo", "Flujo de caja: ingresos y egresos" + anio, ley([["var(--s1)", "Ingresos"], ["var(--s2)", "Egresos"]]), { tabla: true });
+  h += graf("egresos", "Distribución de egresos" + anio, "", { dona: true, ley: true });
+  // 3 · Deudas activas, de mayor a menor (las del cierre del año; en el año en curso, las de hoy)
+  const dMax = t.deudas.length ? t.deudas[0].debes : 0, dTot = t.deudas.reduce((a, d) => a + d.debes, 0);
+  h += '<div class="card" id="tb-deudas"><h3>Deudas activas · ' + (enCurso ? "hoy" : "al cierre de " + t.anio) + "</h3>" + (t.deudas.length ? t.deudas.map((d) => '<div class="tb-f"><span class="cf-top"><b>' + esc(d.nombre) + "</b>" + mon(d.debes) + '</span><span class="barra deuda"><i style="width:' + Math.max(2, Math.round((d.debes / dMax) * 100)) + '%"></i></span></div>').join("") + '<div class="lin tot"><span>Debes en total</span>' + mon(dTot) + "</div>" : '<p class="mu">Sin deudas activas.</p>') + "</div>";
+  // 4 · Cumplimiento de gastos fijos: lo pagado en el año (por mes de pago) contra el monto × 12
+  h += '<div class="card" id="tb-fijos"><h3>Cumplimiento de gastos fijos' + anio + "</h3>" + (t.fijos.length ? t.fijos.map((f) => '<div class="tb-f"><span class="cf-top"><b>' + esc(f.nombre) + (f.activo ? "" : " (inactivo)") + "</b>" + mon(f.pagado) + '</span><span class="barra"><i style="width:' + (f.compromiso ? Math.min(100, Math.round((f.pagado / f.compromiso) * 100)) : 0) + '%"></i></span><small>Pagado, de ' + mon(f.compromiso) + " en el año (el monto × 12) · " + porcentaje(f.pagado, f.compromiso) + " %</small></div>").join("") : '<p class="mu">No tienes gastos fijos.</p>') + "</div>";
+  // 5 · Estructura de ingresos; 6 · Composición de los gastos del mes analizado; 7 y 8 · Tendencias; 9 · Tu patrimonio
+  h += graf("estructura", "Estructura y diversificación de ingresos" + anio, '<div class="g-ley" id="tb-estructura-ley"></div>', { tabla: true });
+  h += graf("comp", "Composición de los gastos del mes", '<select class="in g-sel" id="tb-mes-sel" aria-label="Mes analizado">' + t.meses.map((ym) => '<option value="' + ym + '"' + (ym === t.composicion.ym ? " selected" : "") + ">" + mesLargo(ym) + "</option>").join("") + "</select>", { dona: true, ley: true, tabla: true });
+  h += graf("tgasto", "Tendencia de un gasto" + anio, '<select class="in g-sel" id="tb-gasto-sel" aria-label="Gasto de la tendencia">' + opciones(t.opciones.gastos, t.filtros.gasto) + "</select>", { tabla: true });
+  h += graf("tingreso", "Tendencia de un ingreso" + anio, '<select class="in g-sel" id="tb-ingreso-sel" aria-label="Ingreso de la tendencia">' + opciones(t.opciones.ingresos, t.filtros.ingreso) + "</select>", { tabla: true });
+  h += graf("patri", "Tu patrimonio" + anio, '<p class="mu g-sub">Lo que tienes y te deben, menos lo que debes, al cierre de cada mes. Tu Excel no lo tenía: es un extra de Al Día.</p>', { tabla: true });
+  el.innerHTML = h;
+  pintarTablero();
+}
+// Dibuja las gráficas, sus lecturas, leyendas y tablas con el mes y las partes elegidas. Lo llaman renderTablero, el toque,
+// el teclado, el ratón y el cambio de tamaño de la ventana; los botones de las gráficas y los filtros no se rehacen
+// (conservan el foco).
+function pintarTablero() {
+  if (!TB || !$("#tb-flujo-svg")) return;
+  const t = TB.t, meses = t.meses, i = Math.max(0, meses.indexOf(UI.tb.sel)), sel = meses[i];
+  const pon = (id, que, html) => { const x = $("#tb-" + id + "-" + que); if (x) x.innerHTML = html; };
+  const ancho = (id) => $("#tb-" + id + "-svg").clientWidth;
+  const hit = (id, nombre) => { const b = $('.g-hit[data-g="' + id + '"]'); if (b) b.setAttribute("aria-label", nombre + ": " + nombreMes(sel) + ". Toca la gráfica o usa las flechas para elegir otro mes."); };
+  const tT = (c, s) => '<span class="m">' + fmt(c, s).replace(/\$\s?/, "") + "</span>", fila = (ym, celdas) => "<tr" + (ym === sel ? ' class="sel"' : "") + "><td>" + mes3(ym) + "</td>" + celdas.map((c) => "<td>" + c + "</td>").join("") + "</tr>";
+  const tabla = (cab, filas, primera) => "<table><thead><tr><th>" + (primera || "Mes") + "</th>" + cab.map((c) => "<th>" + c + "</th>").join("") + "</tr></thead><tbody>" + filas.join("") + '</tbody></table><p class="mu">En pesos.</p>';
+  const signo = (v) => '<span class="m' + (v < 0 ? " neg" : v > 0 ? " pos" : "") + '">' + fmt(v, true) + "</span>";
+  // 1 · Flujo de caja
+  const pm = t.porMes, f = pm[i], ap = balanceMes(sel).aparte.apertura;
+  pon("flujo", "svg", svgBarras(ancho("flujo"), meses, [{ col: "s1", v: pm.map((x) => x.ingresos) }, { col: "s2", v: pm.map((x) => x.egresos) }], i, "Ingresos y egresos por mes"));
+  pon("flujo", "lect", "<b>" + nombreMes(sel) + "</b><span>Ingresos " + mon(f.ingresos) + " · egresos " + mon(f.egresos) + " · balance real " + signo(f.balance) + (ap ? ". Sin las deudas que ya traías al empezar (" + mon(ap) + ")" : "") + '</span><button class="bt ghost sm" data-act="ver-mes" data-arg="' + sel + '">Ver el resumen de ' + mesLargo(sel).toLowerCase() + "</button>");
+  pon("flujo", "tabla", tabla(["Ingresos", "Egresos", "Balance real"], pm.map((x) => fila(x.ym, [tT(x.ingresos), tT(x.egresos), tT(x.balance, true)]))));
+  hit("flujo", "Flujo de caja");
+  // 2 y 6 · Las donas; la tabla de la composición trae todas las categorías del mes (la gráfica junta lo que pase de 8)
+  pintarDona("egresos", t.totales.egresos, "Salió en el año", "de lo que salió");
+  const co = t.composicion;
+  pintarDona("comp", co.total, "Gastos de " + mesLargo(co.ym).toLowerCase(), "de los gastos del mes");
+  pon("comp", "tabla", co.lista.length ? tabla(["Valor", "%"], co.lista.map((x) => "<tr><td>" + esc(x.cat) + "</td><td>" + tT(x.valor) + "</td><td>" + porcentaje(x.valor, co.total) + "</td></tr>").concat(['<tr class="tot"><td>Total</td><td>' + tT(co.total) + "</td><td>100</td></tr>"]), "Categoría") : '<p class="mu">Sin gastos en ' + mesLargo(co.ym).toLowerCase() + ".</p>");
+  // 5 · Estructura de ingresos: una serie por categoría con plata en el año, más préstamos y lo devuelto
+  const es = t.estructura, colE = coloresTablero("ingreso", es.map((s) => s.nombre)).map(colorTb), delMes = es.map((s, k) => [s, s.valores[i], k]).filter((x) => x[1] > 0);
+  pon("estructura", "ley", es.map((s, k) => '<span><i style="background:' + colE[k] + '"></i>' + esc(s.nombre) + "</span>").join("") || '<span>Sin ingresos en el año</span>');
+  pon("estructura", "svg", svgApiladas(ancho("estructura"), meses, es.map((s, k) => ({ col: colE[k], v: s.valores })), i, "Estructura de ingresos por mes"));
+  pon("estructura", "lect", "<b>" + nombreMes(sel) + "</b><span>Entraron " + mon(f.ingresos) + (delMes.length ? ": " + delMes.map(([s, v]) => esc(s.nombre) + " " + mon(v)).join(" · ") : "") + "</span>" + (es.some((s) => s.otras) ? '<small class="g-nota">«Otras categorías» junta ' + esc(es.find((s) => s.otras).otras.join(", ")) + ".</small>" : ""));
+  pon("estructura", "tabla", es.length ? tabla(es.map((s) => esc(s.nombre)), meses.map((ym, j) => fila(ym, es.map((s) => tT(s.valores[j]))))) : '<p class="mu">Sin ingresos en el año.</p>');
+  hit("estructura", "Estructura de ingresos");
+  // 7 y 8 · Tendencias del gasto y del ingreso elegidos
+  const pc = mesPrimerCuadre();
+  const tend = (id, lista, cat, col, tipo, nota) => {
+    const x = lista[i], prom = Math.round(lista.reduce((a, y) => a + y.valor, 0) / lista.length);
+    pon(id, "svg", svgLinea(ancho(id), meses, lista.map((y) => y.valor), i, (cat || tipo) + " por mes", col));
+    pon(id, "lect", "<b>" + nombreMes(sel) + "</b><span>" + mon(x.valor) + " en " + esc(cat || tipo) + " · promedio de " + lista.length + (lista.length === 1 ? " mes " : " meses ") + mon(prom) + "</span>" + nota);
+    pon(id, "tabla", tabla([esc(cat || tipo)], lista.map((y) => fila(y.ym, [tT(y.valor)]))));
+    hit(id, "Tendencia de " + (cat || tipo));
+  };
+  tend("tgasto", t.tendenciaGasto, t.filtros.gasto, "s2", "gastos", t.filtros.gasto === CAT_INTERES ? '<small class="g-nota">Los intereses salen cuando cuadras tus deudas con el banco: el mes del cuadre trae lo acumulado desde el anterior.' + (pc && pc.slice(0, 4) === String(t.anio) ? " " + mesLargo(pc) + " incluye la puesta al día de los cuadres." : "") + "</small>" : "");
+  tend("tingreso", t.tendenciaIngreso, t.filtros.ingreso, "s1", "ingresos", "");
+  // 9 · Tu patrimonio
+  const pa = TB.patri, p = pa[i];
+  pon("patri", "svg", svgLinea(ancho("patri"), meses, pa.map((x) => x.valor), i, "Tu patrimonio al cierre de cada mes", "s3"));
+  pon("patri", "lect", "<b>" + nombreMes(sel) + (sel === ymDe(hoy()) ? " (hasta hoy)" : " (cierre)") + "</b><span>" + '<span class="m' + (p.valor < 0 ? " neg" : "") + '">' + fmt(p.valor) + "</span>" + (i ? " · cambió " + '<span class="m">' + fmt(p.valor - pa[i - 1].valor, true) + "</span> desde " + MESES[Number(pa[i - 1].ym.slice(5)) - 1] : "") + "</span><small>Tienes " + mon(p.tengo) + (p.meDeben ? " · te deben " + mon(p.meDeben) : "") + " · debes " + mon(p.debo) + "</small>");
+  pon("patri", "tabla", tabla(["Patrimonio", "Cambio"], pa.map((x, k) => fila(x.ym, [tT(x.valor), k ? tT(x.valor - pa[k - 1].valor, true) : "—"]))));
+  hit("patri", "Tu patrimonio");
+}
+// Las partes de una dona: los 4 egresos del año (en su orden) o la composición del mes analizado (de mayor a menor, con
+// «Otras categorías» al final), con su color.
+function partesTablero(id) {
+  const t = TB.t;
+  if (id === "egresos") return t.egresos.map((e, k) => ({ nombre: e.concepto, v: e.valor, col: "var(--e" + (k + 1) + ")" }));
+  const g = t.composicion.grafica, cols = coloresTablero("gasto", g.map((x) => x.cat));
+  return g.map((x, k) => ({ nombre: x.cat, v: x.valor, n: x.n, otras: x.otras, col: colorTb(cols[k]) }));
+}
+// La parte elegida (por su nombre); si ya no está o quedó en cero, la primera con plata.
+function parteElegida(partes, nombre) { const k = partes.findIndex((p) => p.nombre === nombre && p.v > 0); return k >= 0 ? k : Math.max(0, partes.findIndex((p) => p.v > 0)); }
+const CLAVE_DONA = { egresos: "egr", comp: "comp" };
+// Una dona con su lectura y su leyenda: cada parte con su monto y su porcentaje (la leyenda es también su tabla). En la
+// composición, cada categoría lleva a sus gastos de ese mes en Movimientos, como «En qué gastaste».
+function pintarDona(id, total, centro, deQue) {
+  const partes = partesTablero(id), k = parteElegida(partes, UI.tb[CLAVE_DONA[id]]), p = partes[k], caja = $("#tb-" + id + "-svg"), ym = TB.t.composicion.ym;
+  caja.innerHTML = svgDona(caja.clientWidth, partes, total ? k : -1, centro, DB.aj.ocultar || !total ? [centro] : [centro, "$ " + fmtCorto(total)]);
+  $("#tb-" + id + "-lect").innerHTML = total ? "<b>" + esc(p.nombre) + "</b><span>" + mon(p.v) + " · " + porcentaje(p.v, total) + " % " + deQue + "</span>" : '<span class="mu">' + (id === "comp" ? "Sin gastos en " + mesLargo(ym).toLowerCase() : "Nada salió de tus cuentas en " + TB.t.anio) + ".</span>";
+  $("#tb-" + id + "-ley").innerHTML = partes.map((x, q) => {
+    const tx = '<i style="background:' + x.col + '"></i><span class="fx"><b>' + esc(x.nombre) + "</b>" + (x.otras ? "<small>" + esc(x.otras.join(", ")) + "</small>" : x.n ? "<small>" + x.n + (x.n === 1 ? " gasto" : " gastos") + "</small>" : "") + '</span><span class="der">' + mon(x.v) + "<small>" + porcentaje(x.v, total) + " %</small></span>";
+    const cls = "tb-p" + (total && q === k ? " sel" : "");
+    return id === "comp" && !x.otras ? '<button class="' + cls + '" data-act="ver-cat" data-arg="' + esc(x.nombre) + '" data-ym="' + ym + '">' + tx + "</button>" : '<div class="' + cls + '">' + tx + "</div>";
+  }).join("") + (id === "comp" && partes.length ? '<p class="mu" style="margin:8px 0 0">Toca una categoría para ver sus gastos en Movimientos.</p>' : "");
+  const b = $('.g-hit[data-g="' + id + '"]');
+  if (b) b.setAttribute("aria-label", centro + ": " + (total ? p.nombre : "sin datos") + ". Toca la dona o usa las flechas para elegir otra parte.");
+}
+// El toque (o el ratón): en una gráfica por mes elige el mes más cercano; en una dona, la parte que está en ese ángulo.
+function tocarTablero(b, x, y) {
+  if (!TB) return;
+  if (b.dataset.dona) {
+    const svg = $("#tb-" + b.dataset.g + "-svg svg"), partes = partesTablero(b.dataset.g), tot = partes.reduce((a, p) => a + Math.max(0, p.v), 0);
+    if (!svg || !tot) return;
+    const r = svg.getBoundingClientRect();
+    let a = Math.atan2(y - (r.top + r.height / 2), x - (r.left + r.width / 2)) + Math.PI / 2, acc = 0, nombre = null;
+    if (a < 0) a += 2 * Math.PI;
+    for (const p of partes) { if (!(p.v > 0)) continue; acc += p.v; nombre = p.nombre; if (acc / tot >= a / (2 * Math.PI)) break; }
+    return elegirParte(b.dataset.g, nombre);
+  }
+  const meses = TB.t.meses, r = b.getBoundingClientRect(), franja = (r.width - GRAF.izq - GRAF.der) / meses.length;
+  const j = Math.max(0, Math.min(meses.length - 1, Math.floor((x - r.left - GRAF.izq) / franja)));
+  if (meses[j] !== UI.tb.sel) { UI.tb.sel = meses[j]; pintarTablero(); }
+}
+function elegirParte(id, nombre) { const c = CLAVE_DONA[id]; if (nombre && UI.tb[c] !== nombre) { UI.tb[c] = nombre; pintarTablero(); } }
+// Las flechas (o Inicio y Fin) con una gráfica enfocada: el mes o la parte de al lado.
+function moverTablero(b, paso) {
+  if (!TB) return;
+  const lado = (n, i) => (paso === "ini" ? 0 : paso === "fin" ? n - 1 : Math.max(0, Math.min(n - 1, i + paso)));
+  if (b.dataset.dona) {
+    const partes = partesTablero(b.dataset.g), vis = partes.filter((p) => p.v > 0);
+    if (!vis.length) return;
+    const actual = partes[parteElegida(partes, UI.tb[CLAVE_DONA[b.dataset.g]])].nombre;
+    return elegirParte(b.dataset.g, vis[lado(vis.length, vis.findIndex((p) => p.nombre === actual))].nombre);
+  }
+  const meses = TB.t.meses, j = lado(meses.length, meses.indexOf(UI.tb.sel));
+  if (meses[j] && meses[j] !== UI.tb.sel) { UI.tb.sel = meses[j]; pintarTablero(); }
+}
+// Un filtro cambió: se rehace la pantalla y el foco vuelve al filtro.
+function repintarTablero(id) { renderTablero(); const s = $("#" + id); if (s) s.focus(); }
 // Agregar, cambiar o quitar un presupuesto. Una categoría ya escogida no se cambia: se quita y se agrega otra.
 let PE = null;
 function abrirPresupuesto(cat) {
@@ -1360,7 +1621,7 @@ function render() {
   aplicarTema();
   $$(".tab").forEach((t) => (t.hidden = t.id !== "t-" + TAB));
   $$(".nb").forEach((b) => b.classList.toggle("on", b.dataset.arg === TAB));
-  ({ inicio: renderInicio, movs: renderMovs, pagos: renderPagos, deudas: renderDeudas, ajustes: renderAjustes, mes: renderMes })[TAB]();
+  ({ inicio: renderInicio, movs: renderMovs, pagos: renderPagos, deudas: renderDeudas, ajustes: renderAjustes, mes: renderMes, tablero: renderTablero })[TAB]();
 }
 function irA(tab) { if (!NOMBRE_TAB[tab]) return; TAB = tab; render(); window.scrollTo(0, 0); }
 
@@ -1885,7 +2146,8 @@ const AYUDA = {
   movs: ["Movimientos", "<p>Todo lo que registras, por mes y por día. El mes más reciente sale abierto; toca otro para abrirlo.</p><h3>Buscar y filtrar</h3><p>Busca por descripción, categoría, cuenta o monto. Filtra por cuenta (para ver lo que entró y salió de ella) o por tipo.</p><h3>Corregir o borrar</h3><p>Toca un movimiento para cambiarlo o borrarlo. Siempre puedes deshacer justo después.</p><h3>Tipos</h3><ul><li><b>Gasto</b>: sale plata de una cuenta o de tu tarjeta.</li><li><b>Ingreso</b>: entra plata a una cuenta.</li><li><b>Pago o traslado</b>: pasa plata de una cuenta a otra: abonar a una deuda, sacar efectivo, prestar o recibir un desembolso.</li><li><b>Ajuste de cuadre</b>: la diferencia con tu banco al cuadrar.</li></ul>"],
   pagos: ["Pagos del mes", "<p>Tus gastos fijos y las cuotas de tus deudas en el mes, con su estado: pagado, parcial, pendiente, vence hoy, vencido o sin día de pago.</p><h3>¿Cómo sabe que pagaste?</h3><p>Un gasto fijo cuenta como pagado cuando registras un gasto en «Gastos fijos» y eliges cuál. Una deuda, cuando registras un abono hacia ella ese mes. Si pagaste menos que el monto, sale como parcial.</p><h3>Recibos que cambian cada mes</h3><p>La luz, el agua o el celular no cuestan lo mismo cada mes. Si ya pagaste el recibo y sale como parcial, toca «Ya quedó pagado»: queda pagado ese mes y el próximo vuelve a salir. Sirve también para lo que pagas por partes, cuando terminas. Si fue un error, toca «Reabrir» en Pagos del mes.</p><h3>Pagar</h3><p>«Pagar» o «Abonar» abre el registro con todo listo; revisa el monto y guarda.</p><h3>Pagos adelantados o atrasados</h3><p>Cada pago dice de qué mes es («Es el pago de»). Si pagas el 30 de noviembre el arriendo que vence el 1 de diciembre, es el pago de diciembre: noviembre no lo cuenta dos veces y diciembre ya no te lo cobra. «Pagar» lo marca solo con el mes del pago que tocaste. Al registrar a mano viene marcado el mes de la fecha, o el siguiente si el de la fecha ya está pagado; si es un pago atrasado, toca su mes. En «Tu mes» el pago sale cuando salió la plata.</p><h3>Sin día de pago</h3><p>Ponle el día y la cuota en Ajustes › Cuentas (deudas) o Ajustes › Gastos fijos para que te avise a tiempo.</p>"],
   deudas: ["Deudas", "<p>Cuánto debes en cada deuda, cuánto llevas pagado y cuánto te falta. La barra es lo pagado frente a todo lo que la deuda ha crecido (desembolsos, compras con la tarjeta e intereses).</p><h3>Abonar</h3><p>Registra el pago: sale de tu banco y va a la deuda. Cuando llega a cero, la deuda pasa a «Saldadas» con su historia.</p><h3>Tarjeta de crédito</h3><p>Si compras con la tarjeta, registra un gasto y en «Pagaste con» elige la tarjeta: la deuda sube sola. Los intereses y la cuota de manejo van como gasto en «Intereses y comisiones», pagados con la tarjeta.</p><h3>Cuadrar tus deudas</h3><p>Al Día resta cada cuota completa, pero el banco solo baja el capital: el resto son intereses y seguros. Una vez al mes, después de pagar, ve a Inicio › Cuadrar con el banco y escribe el saldo pendiente de cada crédito o tarjeta. Lo que debas de más queda como gasto en «Intereses y comisiones».</p><h3>Te deben</h3><p>Toca «Prestar plata»: escribe a quién, cuánto y de qué cuenta salió. Esa cuenta baja, lo que te deben sube y no cuenta como gasto. Si ya te debía de antes, elige «Ya me debía de antes»: no toca tus cuentas. «Prestarle más» suma otro préstamo a la misma persona, y «Registrar lo que te devolvió» es al revés.</p><h3>Te prestaron</h3><p>Al agregar una deuda con una persona o un crédito, elige a qué cuenta entró la plata: esa cuenta sube y la deuda empieza con ese monto.</p>"],
-  mes: ["Tu mes", "<h3>Balance real del mes</h3><p>Lo que entró a tus cuentas (banco, billetera, efectivo) menos lo que salió de ellas, como el «Balance real del mes» de tu Excel: ingresos y préstamos recibidos, menos gastos, gastos fijos, abonos a deudas y lo que prestaste. Pasar plata de una cuenta tuya a otra no cuenta. Un pago adelantado (el arriendo de diciembre pagado en noviembre) cuenta el mes en que salió la plata; una nota debajo de «Salió» dice de qué mes era.</p><h3>Fuera de tus cuentas</h3><p>Lo que compraste con tarjeta y los intereses que el banco cargó a tus deudas no salieron de tus cuentas ese mes: salen cuando abonas la deuda. Por eso van aparte, para no contarlos dos veces. Los ajustes de cuadre también van aparte: el balance más los ajustes es lo que cambió lo que tienes.</p><h3>Presupuestos</h3><p>Un tope de cada mes para una categoría de gastos, como restaurantes. La barra es lo que llevas en el mes, también lo pagado con tarjeta: se pone amarilla cerca del tope y roja cuando te pasas. Si te pasas este mes, Inicio te avisa. Toca un presupuesto para cambiarlo o quitarlo. Se guarda en tu Google y se ve igual en el PC.</p><h3>En qué gastaste</h3><p>Todos tus gastos del mes por categoría, también los que pagaste con tarjeta. Toca una categoría para ver sus gastos en Movimientos.</p><h3>Otros meses</h3><p>Con las flechas ves los meses anteriores. Un mes viejo puede no dar exactamente igual que en tu Excel: aquí las compras con tarjeta y los cuadres van aparte. Las deudas que ya traías al empezar con Al Día (en enero) no cuentan como entró ni salió: van en «Fuera de tus cuentas».</p><h3>Tu año</h3><p>Al final hay tres gráficas de los últimos 12 meses: lo que entró y salió de tus cuentas; una categoría de gastos o de ingresos que eliges; y tu patrimonio, lo que tienes y te deben menos lo que debes, al cierre de cada mes. Toca una gráfica para ver un mes: su valor sale debajo. «Ver como tabla» trae todos los valores. Los intereses salen el mes en que cuadras tus deudas con el banco, así que ese mes puede traer varios juntos.</p><p>Al Día muestra tus números; no te dice qué hacer con tu plata.</p>"],
+  mes: ["Tu mes", "<h3>Balance real del mes</h3><p>Lo que entró a tus cuentas (banco, billetera, efectivo) menos lo que salió de ellas, como el «Balance real del mes» de tu Excel: ingresos y préstamos recibidos, menos gastos, gastos fijos, abonos a deudas y lo que prestaste. Pasar plata de una cuenta tuya a otra no cuenta. Un pago adelantado (el arriendo de diciembre pagado en noviembre) cuenta el mes en que salió la plata; una nota debajo de «Salió» dice de qué mes era.</p><h3>Fuera de tus cuentas</h3><p>Lo que compraste con tarjeta y los intereses que el banco cargó a tus deudas no salieron de tus cuentas ese mes: salen cuando abonas la deuda. Por eso van aparte, para no contarlos dos veces. Los ajustes de cuadre también van aparte: el balance más los ajustes es lo que cambió lo que tienes.</p><h3>Presupuestos</h3><p>Un tope de cada mes para una categoría de gastos, como restaurantes. La barra es lo que llevas en el mes, también lo pagado con tarjeta: se pone amarilla cerca del tope y roja cuando te pasas. Si te pasas este mes, Inicio te avisa. Toca un presupuesto para cambiarlo o quitarlo. Se guarda en tu Google y se ve igual en el PC.</p><h3>En qué gastaste</h3><p>Todos tus gastos del mes por categoría, también los que pagaste con tarjeta. Toca una categoría para ver sus gastos en Movimientos.</p><h3>Otros meses</h3><p>Con las flechas ves los meses anteriores. Un mes viejo puede no dar exactamente igual que en tu Excel: aquí las compras con tarjeta y los cuadres van aparte. Las deudas que ya traías al empezar con Al Día (en enero) no cuentan como entró ni salió: van en «Fuera de tus cuentas».</p><h3>Tu tablero</h3><p>Al final, «Ver tu tablero» abre el DASHBOARD de tu Excel con el año de este mes: las tarjetas del año, las gráficas y tu patrimonio. También está en Inicio, debajo de «Tu mes».</p><p>Al Día muestra tus números; no te dice qué hacer con tu plata.</p>"],
+  tablero: ["Tu tablero", "<p>El DASHBOARD de tu Excel con los números de Al Día: lo mismo que la pestaña Tablero de tu hoja de Google, en una columna para el celular. Con las flechas de arriba cambias de año.</p><h3>Las tarjetas</h3><p>Lo del año: ingresos (todo lo que entró a tus cuentas, también los préstamos que recibiste y lo que te devolvieron), gastos, gastos fijos, pago de deudas y lo que prestaste. El balance real es los ingresos menos todo lo demás: el mismo de «Tu mes». Las compras con tarjeta cuentan cuando abonas la tarjeta, y las deudas que ya traías al empezar con Al Día no cuentan.</p><h3>Las gráficas</h3><ul><li><b>Flujo de caja</b>: lo que entró y salió de tus cuentas cada mes.</li><li><b>Distribución de egresos</b>: en qué se fue lo que salió en el año.</li><li><b>Deudas activas</b>: cuánto debes en cada una.</li><li><b>Cumplimiento de gastos fijos</b>: lo pagado en el año contra el monto de cada mes por 12. Un pago adelantado cuenta en el mes que paga.</li><li><b>Estructura de ingresos</b>: de dónde vino lo que entró cada mes.</li><li><b>Composición de los gastos</b>: los gastos del mes que elijas por categoría, también los de la tarjeta. Si hay más de 8, las más chicas se juntan en «Otras categorías». Toca una categoría para ver sus gastos.</li><li><b>Tendencia</b> de un gasto y de un ingreso que eliges, mes a mes.</li><li><b>Tu patrimonio</b>: lo que tienes y te deben, menos lo que debes, al cierre de cada mes. Es un extra: tu Excel no lo tenía.</li></ul><h3>Leerlas</h3><p>Toca una gráfica para ver un mes, o una parte de una dona: su valor sale debajo. En el PC también sirven el ratón y las flechas del teclado. «Ver como tabla» trae todos los valores. Cada categoría tiene siempre el mismo color, el mismo de tu hoja. Los intereses salen el mes en que cuadras tus deudas con el banco, así que ese mes puede traer varios juntos.</p><p>Al Día muestra tus números; no te dice qué hacer con tu plata.</p>"],
   ajustes: ["Ajustes", "<h3>Cuentas</h3><p>Tus bancos, billeteras y efectivo (lo que tienes), tus tarjetas y créditos (lo que debes) y las personas que te deben. A las deudas ponles cuota y día de pago para que salgan en Pagos del mes.</p><h3>Gastos fijos</h3><p>Arriendo, recibos, internet… con su monto y su día.</p><h3>Tu Google</h3><p>Conecta el celular y el PC a tu propia hoja de Google con el enlace que sale en la hoja (menú Al Día › Enlace para conectar un equipo). Desde ahí todo se sincroniza solo: al abrir la app, unos segundos después de guardar y al volver la conexión. Sin internet la app sigue funcionando y sube lo pendiente después. Si algo falla por más de 2 días, te avisa al abrir.</p><h3>Respaldo</h3><p>Sin Tu Google, tus datos viven solo en este celular. «Compartir respaldo» te deja guardar una copia en tu Drive, tu correo o un chat contigo mismo. Para recuperarlos, «Restaurar desde un archivo».</p><h3>Privacidad</h3><p>El ojo de arriba oculta los montos, para abrir la app en público.</p>"],
 };
 function abrirAyuda(tab) { const a = AYUDA[tab] || AYUDA.inicio; abrirSheet("¿Cómo funciona? · " + a[0], '<div class="ayuda">' + a[1] + '</div><div class="btns"><button class="bt full ghost" data-act="recorrido">Ver el recorrido completo</button></div>'); }
@@ -1910,6 +2172,7 @@ const PASOS = [
   { tab: "inicio", sel: "#c-tengo", t: "Lo que tienes", x: "Tus cuentas y su saldo según lo que registras. Toca una para ver solo sus movimientos." },
   { tab: "inicio", sel: "#c-debo", t: "Lo que debes y te deben", x: "El total de tus deudas y de lo que te deben. Tócalo para ver el detalle." },
   { tab: "inicio", sel: "#c-mes", t: "Tu mes", x: "Lo que entró y salió de tus cuentas este mes, y el balance. Tócalo para ver en qué gastaste y los meses anteriores." },
+  { tab: "inicio", sel: "#b-tablero", t: "Tu tablero", x: "El DASHBOARD de tu Excel: las tarjetas y las gráficas del año, las mismas de la pestaña Tablero de tu hoja." },
   { tab: "inicio", sel: "#c-prox", t: "Próximos pagos", x: "Lo que vence en los próximos 7 días y lo vencido. «Pagar» te deja el movimiento listo." },
   { tab: "inicio", sel: "#b-cuadrar", t: "Cuadrar con el banco", x: "Escribe el saldo real de tu banco y Al Día registra la diferencia, a la vista. Hazlo cada semana." },
   { sel: ".fab", t: "Registrar", x: "Gasto, ingreso o pago: monto, categoría y cuenta. Tres toques." },
@@ -1989,8 +2252,12 @@ const ACT = {
   // Tu mes (Fase 3): desde la tarjeta de Inicio, con flechas, y de una categoría a sus gastos en Movimientos
   "ver-mes": (b) => { cerrarSheetSiAbierta(); UI.mesResumen = esMes(b.dataset.arg) ? b.dataset.arg : null; irA("mes"); },
   "mes-resumen": (b) => { const hym = ymDe(hoy()), ym = sumarMes(UI.mesResumen || hym, Number(b.dataset.arg)); UI.mesResumen = ym > hym ? hym : ym; render(); },
-  // Tu año (etapa 3): el toque en una gráfica elige el mes; Enter o espacio (clic sin coordenadas) no lo cambia
-  "anio-toque": (b, e) => { if (e && e.detail === 0) return; if (e) elegirMesAnio(b, e.clientX); },
+  // Tu tablero (etapa 3 de los ajustes): desde Inicio y «Tu mes» abre el año de ese mes con ese mes elegido (en las
+  // gráficas y en la composición); las flechas cambian de año; el toque en una gráfica elige el mes o la parte. Enter o
+  // espacio (un clic sin coordenadas) no cambian nada.
+  "ver-tablero": (b) => { cerrarSheetSiAbierta(); const ym = esMes(b.dataset.arg) ? b.dataset.arg : ymDe(hoy()); Object.assign(UI.tb, { anio: Number(ym.slice(0, 4)), mes: ym, sel: ym, comp: null }); irA("tablero"); },
+  "tb-anio": (b) => { const t = TB && TB.t, j = t ? t.anios.indexOf(t.anio) + Number(b.dataset.arg) : -1; if (!t || j < 0 || j >= t.anios.length) return; Object.assign(UI.tb, { anio: t.anios[j], sel: null, comp: null }); render(); },
+  "tb-toque": (b, e) => { if (e && e.detail === 0) return; if (e) tocarTablero(b, e.clientX, e.clientY); },
   // Presupuestos (Fase 3, etapa 2)
   presupuesto: (b) => abrirPresupuesto(b.dataset.arg || null),
   "pe-cat": (b) => { if (!PE) return; PE.cat = b.dataset.arg; $$('[data-act="pe-cat"]').forEach((x) => x.classList.toggle("on", x === b)); $("#pe-msg").hidden = true; refPresupuesto(); },
@@ -2071,22 +2338,25 @@ function iniciar() {
     if (t.id === "mv-cuenta") { UI.filtroCuenta = t.value; UI.abiertos = {}; pintarListaMovs(); }
     else if (t.id === "mv-tipo") { UI.filtroTipo = t.value; UI.abiertos = {}; pintarListaMovs(); }
     else if (t.id === "aj-ocultar") { DB.aj.ocultar = t.checked; guardarDB("aj"); render(); }
-    else if (t.id === "g-cat-sel") { const k = t.value.indexOf(":"); UI.anioCat = { tipo: t.value.slice(0, k), cat: t.value.slice(k + 1) }; pintarAnio(); }
+    // los filtros de Tu tablero: el mes analizado (la composición), el gasto y el ingreso de las tendencias
+    else if (t.id === "tb-mes-sel") { UI.tb.mes = t.value; UI.tb.comp = null; repintarTablero(t.id); }
+    else if (t.id === "tb-gasto-sel") { UI.tb.gasto = t.value; repintarTablero(t.id); }
+    else if (t.id === "tb-ingreso-sel") { UI.tb.ingreso = t.value; repintarTablero(t.id); }
     // otra fecha en el registro: los meses de «Es el pago de» se mueven con ella; el elegido queda si sigue a la vista
     else if (t.id === "rg-fecha" && F) { F.fecha = t.value; if (F.periodo && (!esFecha(F.fecha) || Math.abs(difMeses(ymDe(F.fecha), F.periodo)) > 1)) F.periodo = null; pintarCampos(); }
     else if (t.dataset && t.dataset.cargar) leerArchivo(t);
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#tour").hidden) terminarRecorrido(); else if (!$("#sheet").hidden) cerrarSheet(); } if (e.key === "Enter" && e.target && e.target.id === "rg-valor") { e.preventDefault(); e.target.blur(); } });
-  // Tu año: las flechas eligen el mes en una gráfica enfocada; el ratón, al pasar por encima; y al cambiar el tamaño de
-  // la ventana se vuelven a dibujar a su ancho nuevo.
+  // Tu tablero: las flechas eligen el mes (o la parte de una dona) en una gráfica enfocada; el ratón, al pasar por encima;
+  // y al cambiar el tamaño de la ventana se vuelven a dibujar a su ancho nuevo.
   document.addEventListener("keydown", (e) => {
     if (!e.target || !e.target.classList || !e.target.classList.contains("g-hit")) return;
     const paso = { ArrowLeft: -1, ArrowRight: 1, Home: "ini", End: "fin" }[e.key];
-    if (paso != null) { e.preventDefault(); moverMesAnio(paso); }
+    if (paso != null) { e.preventDefault(); moverTablero(e.target, paso); }
   });
-  document.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || !e.target.closest) return; const b = e.target.closest(".g-hit"); if (b) elegirMesAnio(b, e.clientX); });
+  document.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || !e.target.closest) return; const b = e.target.closest(".g-hit"); if (b) tocarTablero(b, e.clientX, e.clientY); });
   let tamano = null;
-  window.addEventListener("resize", () => { clearTimeout(tamano); tamano = setTimeout(() => { if (TAB === "mes") pintarAnio(); }, 120); });
+  window.addEventListener("resize", () => { clearTimeout(tamano); tamano = setTimeout(() => { if (TAB === "tablero") pintarTablero(); }, 120); });
   // Otra pestaña o ventana cambió los datos: se recargan para no pisarlos.
   window.addEventListener("storage", (e) => { if (e.key && e.key.indexOf("aldia.") === 0) { cargarDB(); if ($("#sheet").hidden) render(); } });
   // La app instalada puede quedar abierta de un día para otro: al volver se repinta con la fecha nueva y se sincroniza.
